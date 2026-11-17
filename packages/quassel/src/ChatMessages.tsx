@@ -210,8 +210,20 @@ export function ChatMessages({
         hasAnswer = true;
       }
     }
-    return messages.filter((message) => message.role !== "assistant" || answers.has(message));
-  }, [messages, transcriptMode]);
+    const kept = messages.filter((message) => message.role !== "assistant" || answers.has(message));
+    if (detailMode === "current" || detailMode === "off") return kept;
+    const exchanges: Message[][] = [[]];
+    for (const message of kept) {
+      if (message.role === "user") exchanges.push([message], []);
+      else exchanges[exchanges.length - 1].push(message);
+    }
+    return exchanges.flatMap((exchange) => {
+      const at = exchange.findIndex((message) => answers.has(message));
+      if (at < 0) return exchange;
+      const after = exchange.slice(at + 1);
+      return [...exchange.slice(0, at), ...after.filter(isStep), exchange[at], ...after.filter((message) => !isStep(message))];
+    });
+  }, [messages, transcriptMode, detailMode]);
   const allTexts = { ...defaultTexts, ...texts };
   const { Button } = useQuasselComponents();
   const scrollArea = useRef<HTMLDivElement>(null);

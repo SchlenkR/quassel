@@ -53,7 +53,7 @@ variables too.
 - Steering: typing while a turn runs sends into it; stop, retry and failed-send recovery built in.
 - Attachments by button, drag and drop or paste, with previews and size limits.
 - Optional pill composer: one animated action for microphone, send, steering and stop, with host-controlled recording and transcription.
-- Condensed conversation: all user inputs and the latest answer between them, independently of tool/thinking detail.
+- Condensed conversation: all user inputs and the latest answer between them, independently of tool/thinking detail; with grouped step views all steps of a question form one group in front of that answer.
 - Timestamps, day separators, message actions, configurable bubbles and appearance.
 - Screen reader friendly: the transcript is not a live region; finished replies and new
   actions are announced once, with the host in control of the wording.

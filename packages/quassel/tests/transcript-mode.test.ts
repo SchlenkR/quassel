@@ -193,3 +193,10 @@ test("existing complete translations remain valid without the new switch labels"
   act(() => root.render(createElement(TranscriptModeSwitch, { mode: "latest", onChange: () => undefined, texts })));
   assert.equal(container.querySelector("button")?.getAttribute("aria-label"), showAllMessages);
 });
+
+test("latest keeps all steps of the current question in one group with the newest reply after them", () => {
+  const second: Message = { key: "t2", role: "tool", text: "read", tool: { id: "t2", name: "read", arguments: "{}" }, closed: true };
+  render([question, { ...tool, closed: true }, progress, second], { running: true, detailMode: "grouped", working: createElement("span") });
+  assert.equal(container.querySelectorAll("[data-step=group]").length, 1);
+  assert.match(text(), /Current question.*Checking the sources/);
+});

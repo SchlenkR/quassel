@@ -3,9 +3,8 @@ import { SmilePlusIcon } from "lucide-react";
 import { cn } from "./ui/cn";
 import type { ChatAttachment, ChatAuthor, ChatBadge, ChatCard, ChatReaction, ChatThread, Message } from "./types";
 import { type ChatTexts, defaultTexts, fillText } from "./texts";
-import { Markdown } from "./Markdown";
+import { MessageMarkdown } from "./Markdown";
 import { MessageActions } from "./MessageActions";
-import { mentionMarkdown } from "./threads";
 import { messageDate, timestampLabel } from "./timestamps";
 import type { MessageActionsOptions, TimestampOptions } from "./options";
 
@@ -55,6 +54,7 @@ export function PartyMessage({
   grouped,
   highlighted,
   inThreadView,
+  running,
   texts,
   timestampOptions,
   messageActions,
@@ -65,6 +65,7 @@ export function PartyMessage({
   grouped: boolean;
   highlighted: boolean;
   inThreadView: boolean;
+  running: boolean;
   texts: ChatTexts;
   timestampOptions?: TimestampOptions;
   messageActions?: MessageActionsOptions;
@@ -107,7 +108,7 @@ export function PartyMessage({
           </div>
         )}
         <div className={cn(!grouped && "qsl:mt-0.5")} data-chat="message-text" ref={textRef}>
-          <Markdown text={mentionMarkdown(message.text, message.mentions)} />
+          <MessageMarkdown message={message} multiParty running={running} />
         </div>
         {attachments}
         {cards.length > 0 && <div className="qsl:mt-2.5 qsl:flex qsl:flex-col qsl:items-start qsl:gap-2" data-chat="cards">{cards}</div>}

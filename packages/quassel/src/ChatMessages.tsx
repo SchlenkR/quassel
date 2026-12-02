@@ -5,7 +5,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { createChatScroll, defaultJumpToEndThreshold } from "./chat-scroll";
 import { ChatAnnouncement, ChatAttachment, ChatAuthor, ChatCard, ChatThread, DetailMode, Message, PendingAction, prettyJson, stepState, ToolInfo, TranscriptMode } from "./types";
 import { ChatTexts, defaultTexts, fillText } from "./texts";
-import { Markdown, MarkdownCodeBlocks, MarkdownLinks, MarkdownMentions, markdownPlainText, type LinkClickHandler } from "./Markdown";
+import { Markdown, MarkdownCodeBlocks, MarkdownLinks, MarkdownMentions, markdownPlainText, MessageMarkdown, type LinkClickHandler } from "./Markdown";
 import { authorOf, Divider, PartyMessage, type PartyHooks } from "./PartyMessage";
 import { StepPopover, stepPopoverOrigin, type StepPopoverOrigin } from "./StepPopover";
 import { PendingActionCard } from "./PendingActionCard";
@@ -429,6 +429,7 @@ export function ChatMessages({
           key={message.key}
           message={message}
           messageActions={messageActions}
+          running={running}
           texts={allTexts}
           timestampOptions={timestampOptions}
         />,
@@ -470,6 +471,7 @@ export function ChatMessages({
         key={message.key}
         message={message}
         plain={owner != null && message.sender === owner}
+        running={running}
         texts={allTexts}
         toolArgumentsText={toolArgumentsText}
         renderAction={renderAction}
@@ -824,6 +826,7 @@ const messageSide = (message: Message, bubbleOptions?: BubbleOptions): "start" |
 function Bubble({
   message,
   plain,
+  running,
   detailMode,
   dense,
   elapsedAfter,
@@ -838,6 +841,7 @@ function Bubble({
 }: {
   message: Message;
   plain: boolean;
+  running: boolean;
   detailMode: DetailMode;
   dense: boolean;
   elapsedAfter: number | undefined;
@@ -917,7 +921,7 @@ function Bubble({
   const content = <>
     {showSender && sender && <span className={cn("qsl:mb-[5px] qsl:table qsl:text-small qsl:font-semibold",
       useBubble && message.bubble && "qsl:rounded-full qsl:border qsl:border-white/30 qsl:bg-black/15 qsl:px-[7px] qsl:py-px qsl:tracking-[0.02em]")} data-chat="sender">{sender}</span>}
-    <div data-chat="message-text" ref={textRef}><Markdown text={message.text} streaming={message.role === "assistant" && !message.closed} /></div>
+    <div data-chat="message-text" ref={textRef}><MessageMarkdown message={message} running={running} /></div>
     <MessageAttachments message={message} renderAttachment={renderAttachment} texts={texts} />
     {message.steered && <small className="qsl:mt-1 qsl:block qsl:text-small qsl:opacity-70" data-chat="steered">{texts.steered}</small>}
   </>;

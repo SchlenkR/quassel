@@ -22,6 +22,7 @@ export interface CodeBlockOptions {
   wrap?: boolean;
   maxHeight?: CSSProperties["maxHeight"];
   showCopyButton?: boolean;
+  renderers?: Readonly<Record<string, (block: { language: string; text: string; complete: boolean }) => ReactNode>>;
 }
 
 export interface BubbleOptions {

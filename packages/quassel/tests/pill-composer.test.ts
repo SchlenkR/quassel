@@ -89,6 +89,76 @@ test("without a microphone, empty or whitespace-only input keeps send disabled",
   assert.equal(primary().disabled, true);
 });
 
+test("host attachments enable the regular send button and shortcut in every layout", async () => {
+  for (const layout of ["card", "inline", "toolbar", "pill"] as const) {
+    const options = { layout, microphone: microphone(), running: true };
+    render(options);
+    assert.ok(container.querySelector(`button[aria-label="${germanTexts.stop}"]`));
+    render({ ...options, allowEmptySend: true });
+    changeDraft("   ");
+    const button = container.querySelector<HTMLButtonElement>(layout === "pill" ? "[data-primary-action=send]" : `button[aria-label="${germanTexts.send}"]`)!;
+    assert.equal(button.disabled, false);
+    await act(async () => button.click());
+    await act(async () => { keyboard(textarea(), "keydown"); });
+    const count = sent.length;
+    for (const blocked of [{ sendDisabled: true }, { disabled: true }]) {
+      render({ ...options, allowEmptySend: true, ...blocked });
+      assert.equal(button.disabled, true);
+      keyboard(textarea(), "keydown");
+      assert.equal(sent.length, count);
+    }
+    render(options);
+    keyboard(textarea(), "keydown");
+    assert.equal(sent.length, count);
+  }
+  assert.deepEqual(sent, Array.from({ length: 8 }, () => ({ text: "", attachments: undefined })));
+});
+
+test("a pill can move or omit its details while keeping the file picker and suggestion hint", async () => {
+  const details = document.createElement("section");
+  container.after(details);
+  const errors: (string | undefined)[] = [];
+  const options = {
+    attachments: true, suggestions: ["Try again"], initialValue: "Draft",
+    onErrorChange: (error: string | undefined) => { errors.push(error); },
+    onSend: () => { throw new Error("Send failed"); },
+  };
+  try {
+    render(options);
+    await click();
+    assert.equal(container.querySelector("[role=alert]")?.textContent, "Send failed");
+    render({ ...options, detailsContainer: details });
+    assert.equal(details.querySelector("[role=alert]")?.textContent, "Send failed");
+    assert.equal(details.querySelector("button"), null);
+    render({ ...options, detailsContainer: null });
+    changeDraft("");
+    const row = container.querySelector("[data-input=pill]")!;
+    const input = container.querySelector("input[type=file]")!;
+    assert.deepEqual([...row.parentElement!.children], [input, row]);
+    assert.ok(row.contains(document.getElementById(textarea().getAttribute("aria-describedby")!)));
+    assert.deepEqual(errors, [undefined, "Send failed"]);
+    assert.equal(details.childElementCount, 0);
+    render({ ...options, attachments: false, detailsContainer: null });
+    assert.deepEqual([...row.parentElement!.children], [row]);
+  } finally {
+    details.remove();
+  }
+});
+
+test("the details container moves attachment previews and their remove button out of the pill", async () => {
+  const details = document.createElement("section");
+  render({ attachments: true, detailsContainer: details });
+  const input = container.querySelector<HTMLInputElement>("input[type=file]")!;
+  Object.defineProperty(input, "files", { value: [new window.File(["data"], "sample.txt", { type: "text/plain" })] });
+  await act(async () => { input.dispatchEvent(new window.Event("change", { bubbles: true }) as never); });
+  assert.equal(container.querySelector("ul"), null);
+  assert.match(details.textContent ?? "", /sample\.txt/);
+  assert.equal(primary().disabled, false);
+  act(() => details.querySelector("button")!.click());
+  assert.equal(details.childElementCount, 0);
+  assert.equal(primary().disabled, true);
+});
+
 test("holding an activation key cannot repeat send or stop as the primary action morphs", () => {
   render({ initialValue: "Draft" });
   assert.equal(keyboard(primary(), "keydown", { repeat: true }).defaultPrevented, true);
@@ -345,7 +415,7 @@ test("auto-grow respects maxRows and restores the minimum height after the draft
 
 test("card, inline and toolbar keep their existing controls and ignore pill-only slots", () => {
   for (const layout of ["card", "inline", "toolbar"] as const) {
-    render({ layout, running: true, microphone: microphone("recording"), replaceInput: "Pill only" });
+    render({ layout, running: true, microphone: microphone("recording"), replaceInput: "Pill only", detailsContainer: null });
     assert.equal(container.querySelector("[data-primary-action]"), null);
     assert.equal(textarea().disabled, false);
     assert.equal(textarea().hidden, false);

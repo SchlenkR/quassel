@@ -183,7 +183,7 @@ dock appears, grows or disappears. It is filled by `ChatMessages` (see actions);
   maxWidth?; horizontalPadding?; appearance?;
   jumpToEndThreshold?: number;          // default 120px; tolerance for following and the jump button
   timestampOptions?: TimestampOptions;  // position "aside" | "above", format, locale, timeZone, showDaySeparators, dayLabel
-  codeBlockOptions?: CodeBlockOptions;  // wrap, maxHeight, showCopyButton
+  codeBlockOptions?: CodeBlockOptions;  // wrap, maxHeight, showCopyButton, renderers
   bubbleOptions?: BubbleOptions;        // userBackgroundFullWidth, variant, maxWidth, sides, showSender, senderLabel
   messageActions?: MessageActionsOptions; // copy, copyFormatted, edit, retry, custom
   toolElapsedThreshold?: number | false;  // default 3000 ms until running tools show their elapsed time, false = never
@@ -216,6 +216,21 @@ within the tolerance resumes following and hides the button. Scrollbar and nativ
 use the same boundary; content growth does not pause following. It carries the stable
 attribute `data-quassel-transcript`; it gets custom classes through `scrollerClassName`, and
 `scrollerRef` delivers the element itself.
+
+`codeBlockOptions.renderers` accepts a
+`Readonly<Record<string, (block: { language: string; text: string; complete: boolean }) => ReactNode>>`.
+Keys match the fence language. The renderer replaces the whole block, including its copy
+button. The text contains the code body with its indentation and blank lines. An open
+fence in a streaming assistant message has `complete: false`. Closing the fence, closing
+the message or ending the run settles it. User and system messages are complete. This
+works in both transcript modes and the multi-party layout. For standalone `Markdown`,
+pass the same options through `MarkdownCodeBlocks` and set `streaming` on `Markdown`.
+
+```tsx
+<ChatMessages messages={messages} running={running} codeBlockOptions={{ renderers: {
+  progress: ({ text, complete }) => <progress max={100} value={complete ? Number(text) : undefined} />,
+} }} />
+```
 
 With `showTimestamps`, `timestampOptions.position` chooses `"aside"` (the default, a left
 column) or `"above"` (a line above each block). The `time` column beside a message is at least
@@ -383,8 +398,9 @@ errors or cancellation through the same region: one shared, hidden `role="status
   onStop?: () => void;                  // with running: stop button as long as nothing is typed
   running?: boolean;                    // typing turns into interjecting
   disabled?: boolean; sendDisabled?: boolean;
+  allowEmptySend?: boolean;             // default false
   layout?: "card" | "toolbar" | "inline" | "pill";  // default "card"
-  detailsContainer?: HTMLElement | null;   // with "toolbar": target for attachments, errors and buttons (portal)
+  detailsContainer?: HTMLElement | null;   // portal for toolbar details or pill previews and errors
   rows?: number;                        // default 3; with maxRows the input grows up to that (inline and pill start at 1)
   maxRows?: number;
   actions?: ToolbarAction[];            // { icon?, label?, title?, disabled?, active?, onClick }; active makes a toggle
@@ -410,6 +426,12 @@ Attachments come in through the button, by dropping or by pasting; at most 8 fil
 failed `onSend` restores the draft or offers it for insertion. Below a width of 480px, actions
 with an icon collapse their label.
 
+For host-managed files, use `attachments={false} allowEmptySend={files.length > 0}`.
+The send button and configured keyboard shortcut call `onSend("")` for an empty or
+whitespace-only draft. Read the files from host state. The same send guards apply, so
+`sendDisabled={uploading}` can block submission while files are being prepared.
+`handle.submit()` also uses the prop by default. Its `allowEmpty` option overrides it for one call.
+
 #### Reply suggestions
 
 Pass one-sentence prompts in `suggestions`. Every layout shows the first four nonblank entries,
@@ -428,7 +450,11 @@ reader instructions. Its `{suggestion}` placeholder contains the active prompt.
 `replaceInput`), `toolbarRight`, the attachment button, and one primary action at the far right.
 The row starts at 64px with a 48px round action; the input text uses the host base.
 It starts with one text row and grows to `maxRows` (default 6), then scrolls inside the textarea.
-The 32px corners stay rounded as the row grows. Previews and errors sit above the pill.
+The 32px corners stay rounded as the row grows. By default, attachment previews, errors and
+failed-draft recovery controls sit above the pill. Pass a DOM element as `detailsContainer`
+to render those details there, or pass `null` to omit them and use `onErrorChange` for host
+feedback. In either case the composer contains just the pill and, when attachments are
+enabled, the hidden file picker. Suggestion and file-preparation announcements live inside the row.
 The other layouts keep their existing size, structure and behavior; voice props apply only to pill.
 
 | Condition, in priority order | Primary action | Behavior |
@@ -436,7 +462,7 @@ The other layouts keep their existing size, structure and behavior; voice props 
 | `microphone.state === "preparing"` | Spinner | Connecting; an existing press can still end or cancel |
 | `microphone.state === "recording"` | Live microphone | Recording color, indicator and level-driven aura; host handles finishing |
 | `microphone.state === "transcribing"` | Spinner, disabled | Busy until the host changes state |
-| Text or attachments | Send | `onSend`; also while running, for steering |
+| Text, attachments or `allowEmptySend` | Send | `onSend`; also while running, for steering |
 | Running, empty | Stop | `onStop`; disabled when no stop handler exists |
 | Empty, idle, `microphone` provided | Microphone | Host press callbacks |
 | Empty, no microphone (or send pending) | Send, disabled | No empty send or accidental recording |

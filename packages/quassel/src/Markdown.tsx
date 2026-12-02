@@ -1,12 +1,13 @@
-import { createContext, ReactNode, useCallback, useContext, useRef } from "react";
-import { Streamdown, type Components } from "streamdown";
+import { createContext, isValidElement, ReactNode, useCallback, useContext, useMemo, useRef } from "react";
+import { Block, type BlockProps, type Components, defaultRemarkPlugins, type ExtraProps, parseMarkdownIntoBlocks, Streamdown } from "streamdown";
 import { CheckIcon, CopyIcon } from "lucide-react";
 import { cn } from "./ui/cn";
 import { useAllowUrl, useQuasselComponents, useResolveUrl } from "./QuasselProvider";
 import type { CodeBlockOptions } from "./options";
 import { type ChatTexts, defaultTexts } from "./texts";
 import { copyChatText, useChatAction } from "./useChatAction";
-import { mentionHrefPrefix } from "./threads";
+import { mentionHrefPrefix, mentionMarkdown } from "./threads";
+import type { Message } from "./types";
 
 const mentionClasses = cn(
   "qsl:rounded-[4px] qsl:px-[3px] qsl:font-medium",
@@ -29,11 +30,72 @@ export function MarkdownCodeBlocks({ children, options, texts }: { children: Rea
   return <CodeBlockContext.Provider value={{ options, texts }}>{children}</CodeBlockContext.Provider>;
 }
 
+type MarkdownNode = {
+  type: string;
+  lang?: string;
+  value?: string;
+  position?: NonNullable<ExtraProps["node"]>["position"];
+  children?: MarkdownNode[];
+  data?: { hProperties?: Record<string, unknown> };
+};
+
+function fencedNodes(node: MarkdownNode): MarkdownNode[] {
+  return node.type === "code" && node.lang ? [node] : node.children?.flatMap(fencedNodes) ?? [];
+}
+
+function annotateFences(this: { parse: (text: string) => MarkdownNode }, originalSource: string | undefined, last: boolean) {
+  return (tree: MarkdownNode, file: { toString(): string }) => {
+    const fences = fencedNodes(tree);
+    if (!fences.length) return;
+    const source = originalSource ?? file.toString();
+    const originals = originalSource === undefined ? undefined
+      : new Map(fencedNodes(this.parse(originalSource)).map((node) => [node.position?.start.line, node]));
+    for (const node of fences) {
+      const original = originals?.get(node.position?.start.line) ?? node;
+      const text = original.value ?? "";
+      node.data ??= {};
+      node.data.hProperties = {
+        ...node.data.hProperties, fenceLanguage: original.lang, fenceText: text,
+        fenceComplete: !last || fenceComplete(source, original.position, text),
+      };
+    }
+  };
+}
+
+function useFencePlugins(text: string, source?: string, last = true, plugins?: BlockProps["remarkPlugins"]) {
+  return useMemo((): BlockProps["remarkPlugins"] => {
+    if (source === undefined) return plugins;
+    return [...(plugins ?? Object.values(defaultRemarkPlugins)), [annotateFences, source === text ? undefined : source, last]];
+  }, [text, source, last, plugins]);
+}
+
+const MarkdownSource = createContext<{ blocks?: readonly string[]; live: boolean }>({ live: false });
+
+function MarkdownBlock(props: BlockProps) {
+  const { blocks } = useContext(MarkdownSource);
+  const plugins = useFencePlugins(props.content, blocks?.[props.index], props.index + 1 === blocks?.length, props.remarkPlugins);
+  return <Block {...props} remarkPlugins={plugins} />;
+}
+
+function fenceComplete(source: string, position: MarkdownNode["position"], text: string) {
+  if (!position || position.end.offset !== source.length) return true;
+  const bodyLines = text ? text.split(/\r\n|\r|\n/).length : 0;
+  // A closing fence occupies a source line beyond the parsed code body.
+  return position.end.line - position.start.line > bodyLines && /(?:`{3,}|~{3,})[ \t]*$/.test(source);
+}
+
 function CodeBlock({ children }: { children?: ReactNode }) {
   const { options, texts } = useContext(CodeBlockContext);
+  const { live } = useContext(MarkdownSource);
   const { Button } = useQuasselComponents();
   const code = useRef<HTMLPreElement>(null);
   const action = useChatAction();
+  if (options?.renderers && isValidElement<{ fenceLanguage?: string; fenceText: string; fenceComplete: boolean }>(children)) {
+    const { fenceLanguage: language, fenceText: text, fenceComplete: complete } = children.props;
+    if (language && Object.hasOwn(options.renderers, language)) {
+      return options.renderers[language]({ language, text, complete: !live || complete });
+    }
+  }
   const label = action.status === "done" ? texts.copied : texts.copyCode;
   const block = <pre ref={code} data-chat="code-block"
     className={cn(scrollbar, "qsl:overflow-auto qsl:overscroll-contain")}
@@ -129,12 +191,29 @@ function transformUrl(url: string, allowUrl?: (url: string) => boolean, resolveU
 }
 
 export function Markdown({ text, streaming = false }: { text: string; streaming?: boolean }) {
+  return <MarkdownContent text={text} source={text} streaming={streaming} live={streaming} />;
+}
+
+export function MessageMarkdown({ message, running, multiParty = false }: { message: Message; running: boolean; multiParty?: boolean }) {
+  const open = message.role === "assistant" && !message.closed;
+  return <MarkdownContent text={multiParty ? mentionMarkdown(message.text, message.mentions) : message.text}
+    source={message.text} streaming={!multiParty && open} live={running && open} />;
+}
+
+function MarkdownContent({ text, source, streaming, live }: { text: string; source: string; streaming: boolean; live: boolean }) {
+  const { options } = useContext(CodeBlockContext);
+  const custom = options?.renderers !== undefined;
+  const blocks = useMemo(() => streaming && custom ? parseMarkdownIntoBlocks(source) : undefined, [streaming, custom, source]);
+  const staticPlugins = useFencePlugins(text, !streaming && custom ? source : undefined);
   const allowUrl = useAllowUrl();
   const resolveUrl = useResolveUrl();
   const urlTransform = useCallback((url: string) => transformUrl(url, allowUrl, resolveUrl), [allowUrl, resolveUrl]);
   return (
     <div data-quassel="" data-quassel-markdown="">
-    <Streamdown
+    <MarkdownSource.Provider value={{ blocks, live }}><Streamdown
+      key={custom ? "custom" : "default"}
+      BlockComponent={custom ? MarkdownBlock : undefined}
+      remarkPlugins={staticPlugins}
       prefix="qsl"
       mode={streaming ? "streaming" : "static"}
       isAnimating={streaming}
@@ -146,7 +225,7 @@ export function Markdown({ text, streaming = false }: { text: string; streaming?
       skipHtml
     >
       {text}
-    </Streamdown>
+    </Streamdown></MarkdownSource.Provider>
     </div>
   );
 }

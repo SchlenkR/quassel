@@ -26,6 +26,9 @@ const DEMOS = [
   { id: "layout", title: "Layout", note: "Message backgrounds and timestamps" },
   { id: "input", title: "Input card", note: "Stop, interjecting, attachments" },
   { id: "pill", title: "Pill composer", note: "One button: speak, send, stop" },
+  { id: "fences", title: "Custom code blocks", note: "Render a progress meter from Markdown" },
+  { id: "files", title: "Files without text", note: "Send a file from an external picker" },
+  { id: "pill-details", title: "Standalone pill", note: "Show previews outside the input" },
   { id: "actions", title: "Actions", note: "Pending actions above the composer" },
   { id: "team", title: "Team chat", note: "Authors, threads, reactions, mentions" },
   { id: "themes", title: "Themes", note: "Only --qsl-* overridden" },
@@ -80,6 +83,9 @@ export function App() {
         {demo === "layout" && <LayoutDemo />}
         {demo === "input" && <InputDemo />}
         {demo === "pill" && <PillDemo />}
+        {demo === "fences" && <CodeBlockDemo />}
+        {demo === "files" && <ExternalFileDemo />}
+        {demo === "pill-details" && <PillDetailsDemo />}
         {demo === "actions" && <ActionDemo />}
         {demo === "team" && <TeamDemo />}
         {demo === "themes" && <ThemeDemo />}
@@ -163,6 +169,60 @@ function InputDemo() {
           showTimestamps={showTimestamps}
         />
       </ChatPanel>
+    </Stage>
+  );
+}
+
+function CodeBlockDemo() {
+  const [closed, setClosed] = useState(true);
+  const text = ["Upload progress", "", "```text", "Three of four files received.", "```", "", "```progress", "75"].join("\n");
+  return (
+    <Stage title="Custom code blocks" note="Open the progress fence to see what the reader sees while the value is streaming." head={
+      <button className="toggle" onClick={() => setClosed(!closed)} type="button">{closed ? "Open fence" : "Close fence"}</button>
+    }>
+      <ChatMessages messages={[{ key: "progress", role: "assistant", text: closed ? text + "\n```" : text }]} running working={false}
+        codeBlockOptions={{ showCopyButton: true, renderers: {
+          progress: ({ text, complete }) => complete
+            ? <label>Upload progress <progress max={100} value={Number(text)} /> {text}%</label>
+            : <span role="status">Receiving progress...</span>,
+        } }} />
+    </Stage>
+  );
+}
+
+function ExternalFileDemo() {
+  const [file, setFile] = useState<File>();
+  const [sent, setSent] = useState("");
+  return (
+    <Stage title="Files without text" note="Choose a file, then click Send or press Enter with the draft empty.">
+      <div className="composer-example">
+        <label>Choose a file <input type="file" onChange={(event) => {
+          setFile(event.target.files?.[0]);
+          event.target.value = "";
+        }} /></label>
+        {file && <span>Attached: {file.name}</span>}
+        <ChatInputToolbar allowEmptySend={!!file} attachments={false} rows={1} onSend={(text) => {
+          setSent([file?.name, text].filter(Boolean).join(" - "));
+          setFile(undefined);
+        }} />
+        {sent && <p role="status">Sent: {sent}</p>}
+      </div>
+    </Stage>
+  );
+}
+
+function PillDetailsDemo() {
+  const [details, setDetails] = useState<HTMLDivElement | null>(null);
+  const [sent, setSent] = useState("");
+  return (
+    <Stage title="Standalone pill" note="Attach a file to preview it below the pill.">
+      <div className="composer-example">
+        <ChatInputToolbar detailsContainer={details} layout="pill" onSend={(text, files) => {
+          setSent([text, ...(files ?? []).map((file) => file.name)].filter(Boolean).join(" - "));
+        }} />
+        <div ref={setDetails} />
+        {sent && <p role="status">Sent: {sent}</p>}
+      </div>
     </Stage>
   );
 }

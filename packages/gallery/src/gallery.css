@@ -123,6 +123,13 @@ body {
     flex: 1;
 }
 
+.composer-example {
+    display: grid;
+    gap: 12px;
+    margin: 24px;
+    max-width: 640px;
+}
+
 .toggles {
     display: flex;
     flex-wrap: wrap;

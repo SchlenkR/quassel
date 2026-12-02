@@ -50,6 +50,7 @@ export function ChatInputToolbar({
   running = false,
   disabled = false,
   sendDisabled = false,
+  allowEmptySend = false,
   layout = "card",
   detailsContainer,
   onErrorChange,
@@ -79,6 +80,7 @@ export function ChatInputToolbar({
   running?: boolean;
   disabled?: boolean;
   sendDisabled?: boolean;
+  allowEmptySend?: boolean;
   layout?: "card" | "toolbar" | "inline" | "pill";
   detailsContainer?: HTMLElement | null;
   onErrorChange?: (error: string | undefined) => void;
@@ -346,13 +348,13 @@ export function ChatInputToolbar({
   const capabilityError = hasAttachments && attachmentCapabilitiesError ? attachmentCapabilitiesError : attachmentCapabilities ? attachmentCapabilityError(attachments.map((entry) => ({
     name: entry.file.name, mediaType: attachmentMediaType(entry.file),
   })), attachmentCapabilities, allTexts) : undefined;
-  const hasContent = draft.trim().length > 0 || attachments.length > 0;
+  const hasContent = draft.trim().length > 0 || hasAttachments || allowEmptySend;
   const preparing = attachments.some((entry) => entry.status === "reading");
   const attachmentBlocked = attachments.some((entry) => entry.status !== "ready");
   const currentError = sendError ?? attachmentError ?? capabilityError ?? attachments.find((entry) => entry.status === "error")?.error;
   useEffect(() => { onErrorChange?.(currentError); }, [currentError, onErrorChange]);
 
-  const send = async (onSubmit = onSend, allowEmpty = false) => {
+  const send = async (onSubmit = onSend, allowEmpty = allowEmptySend) => {
     const text = draft.trim();
     const snapshot = attachmentsRef.current;
     if ((!allowEmpty && !text && !snapshot.length) || disabled || sendDisabled || microphoneBusy || replacingInput || pendingSend.current || capabilityError || snapshot.some((entry) => entry.status !== "ready")) {
@@ -378,7 +380,7 @@ export function ChatInputToolbar({
     try {
       const inputs = snapshot.flatMap((entry) => entry.status === "ready" ? [entry.input] : []);
       await onSubmit(text, inputs.length ? inputs : undefined);
-      if (generation.current === sentGeneration && (text || inputs.length)) sendScope?.notify();
+      if (generation.current === sentGeneration && (text || inputs.length || allowEmptySend)) sendScope?.notify();
     } catch (error) {
       if (generation.current !== sentGeneration) return;
       if (draftRevision.current === sentRevision) {
@@ -529,6 +531,10 @@ export function ChatInputToolbar({
     {errors}
     {detailToolbar}
   </div>;
+  const pillDetails = hasAttachments || currentError || failedSubmissions.length ? <>{attachmentPreviews}{errors}</> : null;
+  const suggestionHint = choices.length > 0 && <span className="qsl:sr-only" id={suggestionHintId} role="status">
+    {activeSuggestion && fillText(allTexts.suggestionHint, { suggestion: activeSuggestion })}
+  </span>;
 
   const input = <>
       <textarea
@@ -572,11 +578,12 @@ export function ChatInputToolbar({
         type="file"
         {...fileInput.inputProps}
       />}
-      {!toolbar && attachmentPreviews}
+      {!toolbar && !pill && attachmentPreviews}
       {pill ? <>
-        {errors}
-        {preparing && <span className="qsl:sr-only" role="status">{allTexts.attachmentsPreparing}</span>}
+        {pillDetails && (detailsContainer === undefined ? pillDetails : detailsContainer && createPortal(<div data-quassel="">{pillDetails}</div>, detailsContainer))}
         <div className="qsl:pill-row" data-input="pill">
+          {suggestionHint}
+          {preparing && <span className="qsl:sr-only" role="status">{allTexts.attachmentsPreparing}</span>}
           {(actionButtons?.length || toolbarLeft) && <div className="qsl:pill-slot" data-input="left">{actionButtons}{toolbarLeft}</div>}
           {input}
           {replacingInput && <div className="qsl:pill-replacement" data-input="replacement">{replaceInput}</div>}
@@ -598,9 +605,7 @@ export function ChatInputToolbar({
         <div className="qsl:flex qsl:flex-none qsl:items-center qsl:gap-1 qsl:p-1">{sendButtons}</div>
         {detailsContainer && createPortal(details, detailsContainer)}
       </> : !inline && !pill && <>{errors}{detailToolbar}</>}
-      {choices.length > 0 && <span className="qsl:sr-only" id={suggestionHintId} role="status">
-        {activeSuggestion && fillText(allTexts.suggestionHint, { suggestion: activeSuggestion })}
-      </span>}
+      {!pill && suggestionHint}
 
     </div>
   );

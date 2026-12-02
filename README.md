@@ -105,6 +105,26 @@ Pass up to four follow-up prompts to the input card with `suggestions`. When the
 the first prompt appears as its placeholder. Use the Up and Down arrow keys to browse, then
 press Tab to insert the prompt and edit it before sending.
 
+When files live in host state, enable the regular send button and keyboard shortcut with
+`allowEmptySend`. By default, sending requires text or a built-in attachment.
+
+```tsx
+<ChatInputToolbar attachments={false} allowEmptySend={files.length > 0}
+  onSend={(text) => sendWithFiles(text, files)} />
+```
+
+## Custom code blocks
+
+Register a renderer by fence language in `codeBlockOptions.renderers`. It receives the
+language, code text and a `complete` flag. A closed fence can display its result while the
+rest of the answer streams. Other languages keep the usual code block and copy settings.
+
+```tsx
+<ChatMessages messages={messages} running={running} codeBlockOptions={{ renderers: {
+  note: ({ text, complete }) => complete ? <aside>{text}</aside> : <span>Receiving note...</span>,
+} }} />
+```
+
 ## Pill composer
 
 Use `layout="pill"` for a larger, rounded composer with one 48px primary action. Host buttons
@@ -130,6 +150,13 @@ transcription through the typed `ChatMicrophone` API. Recording has a live color
 driven by `level` (0-1); preparing and transcribing show a spinner. The aura renders outside
 clipping ancestors and animations respect reduced motion. Card, inline and toolbar keep their defaults.
 See the [API, state table and microphone integration](docs/guide.md#pill-composer) and the gallery's Pill composer demo.
+
+Previews and errors appear above the pill by default. Pass a DOM element as `detailsContainer`
+to show them elsewhere, or use `detailsContainer={null}` when the host displays its own details.
+
+```tsx
+<ChatInputToolbar layout="pill" detailsContainer={null} attachments={false} onErrorChange={setError} onSend={send} />
+```
 
 ## Text size
 

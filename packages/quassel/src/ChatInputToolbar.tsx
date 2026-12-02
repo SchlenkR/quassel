@@ -1,8 +1,8 @@
-import { PaperclipIcon, SendIcon, XIcon } from "lucide-react";
+import { ChevronsUpDownIcon, PaperclipIcon, SendIcon, XIcon } from "lucide-react";
 import { cn } from "./ui/cn";
 import { useFileInput } from "./ui/useFileInput";
 import { useQuasselComponents } from "./QuasselProvider";
-import { KeyboardEvent, ReactNode, Ref, useCallback, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
+import { KeyboardEvent, ReactNode, Ref, useCallback, useContext, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ChatTexts, defaultTexts, fillText } from "./texts";
 import type { ChatAttachmentInput } from "./events";
@@ -69,6 +69,7 @@ export function ChatInputToolbar({
   onAttachmentsChange,
   initialValue = "",
   onDraftChange,
+  suggestions,
   sendShortcut = "enter",
   autoFocus = false,
   onAutoFocusSettled,
@@ -98,6 +99,7 @@ export function ChatInputToolbar({
   onAttachmentsChange?: (hasAttachments: boolean) => void;
   initialValue?: string;
   onDraftChange?: (text: string) => void;
+  suggestions?: readonly string[];
   sendShortcut?: SendShortcut;
   autoFocus?: boolean;
   onAutoFocusSettled?: () => void;
@@ -148,7 +150,7 @@ export function ChatInputToolbar({
   };
   const rootRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const composing = useRef(false);
+  const [composing, setComposing] = useState(false);
   const autoFocusSettled = useRef(false);
   useEffect(() => {
     if (!autoFocus || autoFocusSettled.current) return;
@@ -217,6 +219,14 @@ export function ChatInputToolbar({
   const inputMaxRows = toolbar ? 1 : pill ? (maxRows ?? 6) : inline ? (maxRows ?? 1) : maxRows;
   const microphoneBusy = pill && !!microphone && microphone.state !== "idle";
   const replacingInput = pill && replaceInput !== undefined && replaceInput !== null && typeof replaceInput !== "boolean";
+  const choices = suggestions?.filter((text) => text.trim()).slice(0, 4) ?? [];
+  const [selection, setSelection] = useState({ choices, index: 0 });
+  if (choices.length !== selection.choices.length || choices.some((text, index) => text !== selection.choices[index])) {
+    setSelection({ choices, index: 0 });
+  }
+  const activeSuggestion = draft === "" && !composing && !disabled && !microphoneBusy && !replacingInput ? choices[selection.index] : undefined;
+  const showingSuggestion = activeSuggestion !== undefined;
+  const suggestionHintId = useId();
   // The toolbar variant pulses while working; the host only sets the radius.
   const rootClasses = cn(
     "qsl:flex qsl:shrink-0 qsl:flex-col",
@@ -227,7 +237,8 @@ export function ChatInputToolbar({
   const textareaClasses = cn(
     "qsl:resize-none qsl:overscroll-contain qsl:border-0 qsl:bg-transparent qsl:text-foreground qsl:placeholder:text-muted-foreground",
     !pill && "qsl:text-body qsl:focus:outline-none",
-    pill ? "qsl:pill-input" : inline ? "qsl:min-w-0 qsl:flex-1 qsl:px-2.5 qsl:py-2" : toolbar ? "qsl:w-full qsl:min-w-0 qsl:flex-auto qsl:px-2 qsl:py-[3px]" : "qsl:px-3 qsl:pt-3 qsl:pb-2",
+    pill ? "qsl:pill-input" : inline ? "qsl:min-w-0 qsl:flex-1 qsl:px-2.5 qsl:py-2" : toolbar ? "qsl:w-full qsl:min-w-0 qsl:flex-auto qsl:px-2 qsl:py-[3px]" : "qsl:min-w-0 qsl:flex-1 qsl:px-3 qsl:pt-3 qsl:pb-2",
+    showingSuggestion && "qsl:overflow-hidden",
   );
   const toolbarRowClasses = cn(
     "qsl:flex qsl:items-center qsl:gap-2 qsl:border-t qsl:border-border-soft qsl:px-2 qsl:py-1.5 qsl:in-data-[tone=overseer-details]:flex-nowrap",
@@ -240,14 +251,16 @@ export function ChatInputToolbar({
     setDraft(text);
   }, []);
 
+  const insertDraft = (text: string) => {
+    pendingFocus.current = true;
+    changeDraft(text);
+    const element = textareaRef.current;
+    element?.focus();
+    if (element?.value === text) element.setSelectionRange(text.length, text.length);
+  };
+
   useImperativeHandle(handleRef, () => ({
-    insert: (text: string) => {
-      pendingFocus.current = true;
-      changeDraft(text);
-      const element = textareaRef.current;
-      element?.focus();
-      if (element?.value === text) element.setSelectionRange(text.length, text.length);
-    },
+    insert: insertDraft,
     focus: () => textareaRef.current?.focus(),
     submit: (onSubmit, options) => send(onSubmit, options?.allowEmpty),
     reset: () => {
@@ -289,10 +302,10 @@ export function ChatInputToolbar({
     const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
     const maximum = lineHeight * Math.max(inputMaxRows, inputRows) + padding;
     element.style.height = "auto";
-    const contentHeight = element.scrollHeight;
+    const contentHeight = showingSuggestion ? element.clientHeight : element.scrollHeight;
     element.style.height = `${Math.min(contentHeight, maximum)}px`;
     element.style.overflowY = contentHeight > maximum ? "auto" : "hidden";
-  }, [inputMaxRows, inputRows]);
+  }, [inputMaxRows, inputRows, showingSuggestion]);
 
   useEffect(() => {
     applyAutoGrow();
@@ -390,8 +403,15 @@ export function ChatInputToolbar({
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === "Enter" && !event.shiftKey && !composing.current && !event.nativeEvent.isComposing && event.nativeEvent.keyCode !== 229
-      && (sendShortcut === "enter" || event.metaKey || event.ctrlKey)) {
+    if (composing || event.nativeEvent.isComposing || event.nativeEvent.keyCode === 229) return;
+    if (activeSuggestion && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+      event.preventDefault();
+      const direction = event.key === "ArrowDown" ? 1 : -1;
+      setSelection((current) => ({ choices, index: (current.index + direction + choices.length) % choices.length }));
+    } else if (activeSuggestion && event.key === "Tab" && !event.shiftKey && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      event.preventDefault();
+      insertDraft(activeSuggestion);
+    } else if (event.key === "Enter" && !event.shiftKey && (sendShortcut === "enter" || event.metaKey || event.ctrlKey)) {
       event.preventDefault();
       if (!event.repeat) void send();
     }
@@ -510,24 +530,30 @@ export function ChatInputToolbar({
     {detailToolbar}
   </div>;
 
-  const input = (
+  const input = <>
       <textarea
         aria-controls={inputAriaControls}
+        aria-describedby={showingSuggestion ? suggestionHintId : undefined}
         className={textareaClasses}
         aria-label={allTexts.placeholder}
         disabled={!toolbar && (disabled || microphoneBusy)}
         hidden={replacingInput}
         readOnly={toolbar && disabled}
         onChange={(event) => changeDraft(event.target.value)}
-        onCompositionStart={() => { composing.current = true; }}
-        onCompositionEnd={() => { composing.current = false; }}
+        onCompositionStart={() => setComposing(true)}
+        onCompositionEnd={() => setComposing(false)}
         onKeyDown={onKeyDown}
-        placeholder={running ? allTexts.steeringPlaceholder : allTexts.placeholder}
+        placeholder={activeSuggestion ?? (running ? allTexts.steeringPlaceholder : allTexts.placeholder)}
         ref={textareaRef}
         rows={inputRows}
         value={draft}
       />
-  );
+      {showingSuggestion && choices.length > 1 && <ChevronsUpDownIcon
+        aria-hidden="true"
+        className={cn("qsl:mr-2 qsl:shrink-0 qsl:text-muted-foreground", layout === "card" ? "qsl:mt-3.5" : "qsl:self-center")}
+        size={14}
+      />}
+  </>;
 
   return (
     <div
@@ -567,11 +593,14 @@ export function ChatInputToolbar({
             texts={allTexts}
           />
         </div>
-      </> : inline ? <>{errors}<div className="qsl:flex qsl:min-w-0 qsl:items-end">{input}{detailToolbar}</div></> : input}
+      </> : inline ? <>{errors}<div className="qsl:flex qsl:min-w-0 qsl:items-end">{input}{detailToolbar}</div></> : toolbar ? input : <div className="qsl:flex">{input}</div>}
       {toolbar ? <>
         <div className="qsl:flex qsl:flex-none qsl:items-center qsl:gap-1 qsl:p-1">{sendButtons}</div>
         {detailsContainer && createPortal(details, detailsContainer)}
       </> : !inline && !pill && <>{errors}{detailToolbar}</>}
+      {choices.length > 0 && <span className="qsl:sr-only" id={suggestionHintId} role="status">
+        {activeSuggestion && fillText(allTexts.suggestionHint, { suggestion: activeSuggestion })}
+      </span>}
 
     </div>
   );

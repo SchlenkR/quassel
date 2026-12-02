@@ -35,6 +35,7 @@ const DEMOS = [
 type DemoId = (typeof DEMOS)[number]["id"];
 
 const MODES: DetailMode[] = ["off", "current", "icons", "chips", "grouped", "compact", "full"];
+const SUGGESTIONS = ["What are the next steps?", "Can you give an example?", "Summarize the main points."];
 
 function Toggles<T extends string>({ values, value, onChange }: { values: readonly T[]; value: T; onChange: (value: T) => void }) {
   return (
@@ -121,8 +122,14 @@ function InputDemo() {
   const [detailMode, setDetailMode] = useState<DetailMode>("grouped");
   const [transcriptMode, setTranscriptMode] = useState<TranscriptMode>("latest");
   const [showTimestamps, setShowTimestamps] = useState(false);
+  const [suggestionCount, setSuggestionCount] = useState(SUGGESTIONS.length);
   return (
-    <Stage head={<Toggles onChange={setLanguage} value={language} values={["de", "en"]} />} note="Keep your inputs and only the latest reply between them, or show intermediate replies too. Try interjecting while the simulated agent works." title="Input card">
+    <Stage head={<div className="layout-controls">
+      <label>Suggestions<select value={suggestionCount} onChange={(event) => setSuggestionCount(Number(event.target.value))}>
+        {[0, 1, 2, 3].map((count) => <option key={count} value={count}>{count}</option>)}
+      </select></label>
+      <Toggles onChange={setLanguage} value={language} values={["de", "en"]} />
+    </div>} note="Keep your inputs and only the latest reply between them, or show intermediate replies too. Try interjecting while the simulated agent works." title="Input card">
       <ChatPanel
         className="panel"
         composer={
@@ -133,6 +140,7 @@ function InputDemo() {
             onStop={() => agent.stop()}
             rows={1}
             running={running}
+            suggestions={SUGGESTIONS.slice(0, suggestionCount)}
             toolbarLeft={<>
               <TranscriptModeSwitch texts={texts} mode={transcriptMode} onChange={setTranscriptMode} />
               <DetailModeSwitch texts={texts} mode={detailMode} onChange={setDetailMode} />
@@ -148,7 +156,7 @@ function InputDemo() {
           codeBlockOptions={{ showCopyButton: true }}
           detailMode={detailMode}
           transcriptMode={transcriptMode}
-          emptyState={<div className="empty">Ask a question and feel free to interject while the agent is running.</div>}
+          emptyState={<div className="empty">Ask a question and feel free to interject while the agent is running.{suggestionCount > 0 && " Use Up and Down to browse suggestions and Tab to edit one."}</div>}
           messageActions={{ copy: true }}
           messages={messages}
           running={running}

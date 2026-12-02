@@ -101,6 +101,10 @@ export function Chat({ send, stop }: { send: (text: string) => Promise<void>; st
 
 Any backend that emits the `@schlenkr/quassel/events` stream works with the same components.
 
+Pass up to four follow-up prompts to the input card with `suggestions`. When the draft is empty,
+the first prompt appears as its placeholder. Use the Up and Down arrow keys to browse, then
+press Tab to insert the prompt and edit it before sending.
+
 ## Pill composer
 
 Use `layout="pill"` for a larger, rounded composer with one 48px primary action. Host buttons

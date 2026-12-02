@@ -27,6 +27,7 @@ export interface ChatTexts {
   microphoneTranscribing?: string;
   placeholder: string;
   steeringPlaceholder: string;
+  suggestionHint?: string;
   steered: string;
   detailModeTitle: string;
   detailModeOff: string;
@@ -115,6 +116,7 @@ export const englishTexts: Required<ChatTexts> = {
   microphoneTranscribing: "Transcribing ...",
   placeholder: "Write a message ...",
   steeringPlaceholder: "Interject ...",
+  suggestionHint: "Suggestion: {suggestion} Use the Up and Down arrow keys to browse suggestions and Tab to insert.",
   steered: "Fed into the running turn",
   detailModeTitle: "Step detail level",
   detailModeOff: "answers only",
@@ -199,6 +201,7 @@ export const germanTexts: Required<ChatTexts> = {
   microphoneTranscribing: "Wird transkribiert ...",
   placeholder: "Nachricht schreiben ...",
   steeringPlaceholder: "Nachsteuern ...",
+  suggestionHint: "Vorschlag: {suggestion} Mit den Pfeiltasten nach oben und unten blättern und mit Tab einfügen.",
   steered: "In die laufende Antwort eingereiht",
   detailModeTitle: "Detailgrad der Schritte",
   detailModeOff: "nur Antworten",

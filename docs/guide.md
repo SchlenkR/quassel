@@ -398,6 +398,7 @@ errors or cancellation through the same region: one shared, hidden `role="status
   attachmentCapabilitiesError?: string;
   onAttachmentsChange?: (hasAttachments: boolean) => void;
   initialValue?: string; onDraftChange?: (text: string) => void;
+  suggestions?: readonly string[];
   onErrorChange?: (error: string | undefined) => void;
   inputAriaControls?: string;
   sendShortcut?: "enter" | "mod-enter"; // default "enter"; Shift+Enter always inserts a line break
@@ -408,6 +409,18 @@ errors or cancellation through the same region: one shared, hidden `role="status
 Attachments come in through the button, by dropping or by pasting; at most 8 files and 20 MiB. A
 failed `onSend` restores the draft or offers it for insertion. Below a width of 480px, actions
 with an icon collapse their label.
+
+#### Reply suggestions
+
+Pass one-sentence prompts in `suggestions`. Every layout shows the first four nonblank entries,
+one at a time, as the empty textarea's placeholder. Up and Down cycle through them in either
+direction, wrapping at both ends. Tab copies the active prompt into the draft with the caret
+at the end. Enter keeps its usual send behavior and Shift+Tab moves focus back.
+
+Typing hides the suggestion. Clearing the draft shows the same suggestion again, and changing
+the list resets it to the first prompt. An empty list restores the usual placeholder, including
+the steering placeholder during a run. Override `texts.suggestionHint` to change the screen
+reader instructions. Its `{suggestion}` placeholder contains the active prompt.
 
 #### Pill composer
 

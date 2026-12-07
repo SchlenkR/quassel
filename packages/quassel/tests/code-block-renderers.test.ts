@@ -89,3 +89,12 @@ test("mention formatting leaves custom code literal in a multi-party message", (
   assert.equal(container.querySelector("[data-chat=mention]")?.textContent, "@editor");
   assert.deepEqual(notes(), [["note", "@editor", "false"]]);
 });
+
+test("code blocks keep vertical scrolling for the transcript unless they have their own height", () => {
+  const classes = () => container.querySelector('[data-chat="code-block"]')?.className ?? "";
+  render("```js\nvalue\n```", { codeBlockOptions: { wrap: true } }, true);
+  assert.match(classes(), /overscroll-x-contain/);
+  assert.doesNotMatch(classes(), /overscroll-y-contain|overscroll-contain/);
+  render("```js\nvalue\n```", { codeBlockOptions: { maxHeight: 200 } }, true);
+  assert.match(classes(), /overscroll-y-contain/);
+});

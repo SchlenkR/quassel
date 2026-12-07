@@ -98,7 +98,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   }
   const label = action.status === "done" ? texts.copied : texts.copyCode;
   const block = <pre ref={code} data-chat="code-block"
-    className={cn(scrollbar, "qsl:overflow-auto qsl:overscroll-contain")}
+    className={cn(scrollbar, "qsl:overflow-auto qsl:overscroll-x-contain", options?.maxHeight !== undefined && "qsl:overscroll-y-contain")}
     style={{ maxHeight: options?.maxHeight, whiteSpace: options?.wrap ? "pre-wrap" : undefined, overflowWrap: options?.wrap ? "anywhere" : undefined }}>{children}</pre>;
   if (!options?.showCopyButton) return block;
   return <div className="qsl:relative">

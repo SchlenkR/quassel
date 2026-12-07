@@ -237,6 +237,12 @@ column) or `"above"` (a line above each block). The `time` column beside a messa
 five digits wide and never wraps; longer formats widen it. Timestamps use the UI font at the
 same small size as tool text: 85% of the base, with line height 1.4.
 
+Assistant texts that follow each other without a visible step between them read as one answer:
+one timestamp, one actions row below the last part, and copy takes all parts joined by a blank
+line. The parts sit in `data-chat="answer-part"` inside the answer, `--qsl-chat-answer-part-gap`
+(default `0.75em`) sets the space between them. A visible step, a user message or a day separator
+starts a new answer.
+
 `bubbleOptions.userBackgroundFullWidth` defaults to `true`: a user message has a background
 across the available message row. Only the background expands; the content keeps its normal
 width, `bubbleOptions.maxWidth`, alignment and sender label. `false` restores a background

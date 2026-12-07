@@ -115,7 +115,8 @@ test("each user input bounds one reply and removed replies let tool and thinking
   render(messages.map((message) => message === steering ? { ...message, steered: false } : message), { detailMode: "off" });
   assert.match(text(), /Current question.*Final answer.*Include totals.*Totals checked/);
   render(messages, { transcriptMode: "all", detailMode: "off" });
-  assert.equal(container.querySelectorAll("[data-message=answer]").length, 4);
+  assert.equal(container.querySelectorAll("[data-message=answer]").length, 2);
+  assert.equal(container.querySelectorAll("[data-chat=answer-part]").length, 4);
 });
 
 test("without a user message only the latest answer is shown, including attachments without text", () => {

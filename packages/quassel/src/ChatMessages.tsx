@@ -1,5 +1,5 @@
 import { cn } from "./ui/cn";
-import { type CSSProperties, ReactNode, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Dialog } from "@base-ui/react/dialog";
 import { createChatScroll, defaultJumpToEndThreshold } from "./chat-scroll";
@@ -361,7 +361,41 @@ export function ChatMessages({
   const blocks: ReactNode[] = [];
   let lastDay: string | undefined;
   let group: Message[] = [];
-  const closeGroup = () => {
+  let answers: Message[] = [];
+  const isAnswerPart = (message: Message) => message.role === "assistant" && !message.tool && !message.bubble
+    && (bubbleOptions?.variant !== "bubbles" || (owner != null && message.sender === owner))
+    && (message.text.trim() !== "" || !!message.attachments?.length);
+  const pushBubble = (message: Message, parts: Message[], dense: boolean) => blocks.push(withTime(
+    <Bubble
+      detailMode={detailMode}
+      dense={dense}
+      elapsedAfter={elapsedAfter}
+      expandable={stepsExpandable}
+      key={parts[0]?.key ?? message.key}
+      message={message}
+      parts={parts}
+      plain={owner != null && message.sender === owner}
+      running={running}
+      texts={allTexts}
+      toolArgumentsText={toolArgumentsText}
+      renderAction={renderAction}
+      renderAttachment={renderAttachment}
+      onDismissAction={onDismissAction}
+      bubbleOptions={bubbleOptions}
+      messageActions={messageActions}
+    />,
+    parts[0]?.key ?? message.key,
+    parts[0]?.at ?? message.at,
+    dense,
+    messageSide(message, bubbleOptions),
+  ));
+  const closeAnswers = () => {
+    if (answers.length > 0) {
+      pushBubble(answers[answers.length - 1], answers, false);
+      answers = [];
+    }
+  };
+  const closeSteps = () => {
     if (group.length > 0) {
       const runningStep = running ? [...group].reverse().find((message) => ["running", "thinking"].includes(stepState(message))) : undefined;
       blocks.push(withTime(
@@ -393,6 +427,10 @@ export function ChatMessages({
       ));
       group = [];
     }
+  };
+  const closeGroup = () => {
+    closeSteps();
+    closeAnswers();
   };
   let lastParty: Message | undefined;
   visible.forEach((message, index) => {
@@ -457,34 +495,17 @@ export function ChatMessages({
       return;
     }
     if ((chipMode || groupMode) && isStep(message)) {
+      closeAnswers();
       group.push(message);
       return;
     }
+    if (isAnswerPart(message)) {
+      closeSteps();
+      answers.push(message);
+      return;
+    }
     closeGroup();
-    const dense = isStep(message) && isStep(visible[index - 1]);
-    blocks.push(withTime(
-      <Bubble
-        detailMode={detailMode}
-        dense={dense}
-        elapsedAfter={elapsedAfter}
-        expandable={stepsExpandable}
-        key={message.key}
-        message={message}
-        plain={owner != null && message.sender === owner}
-        running={running}
-        texts={allTexts}
-        toolArgumentsText={toolArgumentsText}
-        renderAction={renderAction}
-        renderAttachment={renderAttachment}
-        onDismissAction={onDismissAction}
-        bubbleOptions={bubbleOptions}
-        messageActions={messageActions}
-      />,
-      message.key,
-      message.at,
-      dense,
-      messageSide(message, bubbleOptions),
-    ));
+    pushBubble(message, [message], isStep(message) && isStep(visible[index - 1]));
   });
   closeGroup();
 
@@ -838,8 +859,10 @@ function Bubble({
   onDismissAction,
   bubbleOptions,
   messageActions,
+  parts = [message],
 }: {
   message: Message;
+  parts?: Message[];
   plain: boolean;
   running: boolean;
   detailMode: DetailMode;
@@ -856,6 +879,7 @@ function Bubble({
 }) {
   const stepSpacing = dense ? denseStepClasses : stepClasses;
   const textRef = useRef<HTMLDivElement>(null);
+  const partsRef = useRef<HTMLDivElement>(null);
 
   if (message.role === "thinking" || (message.role === "tool" && message.tool)) {
     if (detailMode === "compact") {
@@ -918,14 +942,29 @@ function Bubble({
   const side = messageSide(message, bubbleOptions);
   const sender = bubbleOptions?.senderLabel?.(message) ?? message.bubble?.label ?? message.sender;
   const showSender = bubbleOptions?.showSender ?? (!!message.bubble?.label && !plain);
-  const content = <>
-    {showSender && sender && <span className={cn("qsl:mb-[5px] qsl:table qsl:text-small qsl:font-semibold",
-      useBubble && message.bubble && "qsl:rounded-full qsl:border qsl:border-white/30 qsl:bg-black/15 qsl:px-[7px] qsl:py-px qsl:tracking-[0.02em]")} data-chat="sender">{sender}</span>}
-    <div data-chat="message-text" ref={textRef}><MessageMarkdown message={message} running={running} /></div>
-    <MessageAttachments message={message} renderAttachment={renderAttachment} texts={texts} />
-    {message.steered && <small className="qsl:mt-1 qsl:block qsl:text-small qsl:opacity-70" data-chat="steered">{texts.steered}</small>}
+  const senderLabel = showSender && sender && <span className={cn("qsl:mb-[5px] qsl:table qsl:text-small qsl:font-semibold",
+    useBubble && message.bubble && "qsl:rounded-full qsl:border qsl:border-white/30 qsl:bg-black/15 qsl:px-[7px] qsl:py-px qsl:tracking-[0.02em]")} data-chat="sender">{sender}</span>;
+  const body = (part: Message, ref?: RefObject<HTMLDivElement | null>) => <>
+    <div data-chat="message-text" ref={ref}><MessageMarkdown message={part} running={running} /></div>
+    <MessageAttachments message={part} renderAttachment={renderAttachment} texts={texts} />
+    {part.steered && <small className="qsl:mt-1 qsl:block qsl:text-small qsl:opacity-70" data-chat="steered">{texts.steered}</small>}
   </>;
-  const cursor = message.role === "assistant" && message.textCursor ? JSON.stringify(message.textCursor) : undefined;
+  const content = <>
+    {senderLabel}
+    {body(message, textRef)}
+  </>;
+  const cursorOf = (part: Message) => part.role === "assistant" && part.textCursor ? JSON.stringify(part.textCursor) : undefined;
+  const cursor = cursorOf(message);
+  if (!useBubble && parts.length > 1) return (
+    <div className={cn(stepSpacing, "qsl:group/message qsl:relative qsl:w-full qsl:text-foreground")} data-message="answer" data-parts={parts.length}>
+      {senderLabel}
+      <div className="qsl:flex qsl:flex-col qsl:gap-[var(--qsl-chat-answer-part-gap,0.75em)]" data-chat="answer-parts" ref={partsRef}>
+        {parts.map((part) => <div data-chat="answer-part" data-chat-text-cursor={cursorOf(part)} key={part.key}>{body(part)}</div>)}
+      </div>
+      <MessageActions contentRef={partsRef} message={{ ...message, text: parts.map((part) => part.text.trim()).filter(Boolean).join("\n\n") }}
+        options={messageActions} side={side} texts={texts} />
+    </div>
+  );
   if (!useBubble) return (
     <div data-chat-text-cursor={cursor} className={cn(stepSpacing, "qsl:group/message qsl:relative qsl:w-full qsl:text-foreground")} data-message="answer">
       {content}

@@ -1,9 +1,11 @@
 import { useMemo, type CSSProperties, type MouseEvent } from "react";
-import { SparklesIcon, WrenchIcon, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
 import { cn } from "./ui/cn";
 import { useQuasselComponents, useQuasselPortalContainer } from "./QuasselProvider";
 import { Message, prettyJson } from "./types";
 import { ChatTexts } from "./texts";
+import type { ToolDescription } from "./options";
+import { StepIcon } from "./StepIcon";
 
 export type StepPopoverOrigin = { x: number; y: number; base: string };
 
@@ -20,12 +22,15 @@ export function StepPopover({
   position,
   texts,
   toolArgumentsText,
+  description,
   onClose,
 }: {
   message: Message;
   position: StepPopoverOrigin;
   texts: ChatTexts;
   toolArgumentsText: (tool: NonNullable<Message["tool"]>) => string;
+  /** The host's label and icon for the tool, see ChatMessages.describeTool. */
+  description?: ToolDescription;
   onClose: () => void;
 }) {
   const anchor = useMemo(() => ({
@@ -41,7 +46,7 @@ export function StepPopover({
   const portalContainer = useQuasselPortalContainer();
   const tool = message.tool;
   const thinking = message.role === "thinking";
-  const title = thinking ? texts.thinkingTitle : texts.toolTitle;
+  const title = thinking ? texts.thinkingTitle : description?.label ?? texts.toolTitle;
 
   return (
     <Popover open onOpenChange={(open) => { if (!open) onClose(); }}>
@@ -60,11 +65,7 @@ export function StepPopover({
         style={{ "--qsl-base": position.base || undefined } as CSSProperties}
       >
         <div className="qsl:flex qsl:flex-none qsl:items-center qsl:gap-2 qsl:border-b qsl:border-border-soft qsl:px-4 qsl:py-2.5">
-          {thinking ? (
-            <SparklesIcon className="qsl:text-muted-foreground" size={14} />
-          ) : (
-            <WrenchIcon className={tool?.isError ? "qsl:text-destructive" : "qsl:text-muted-foreground"} size={14} />
-          )}
+          <StepIcon className="qsl:text-muted-foreground" description={description} errorClassName="qsl:text-destructive" message={message} size={14} />
           <span className="qsl:min-w-0 qsl:flex-1 qsl:overflow-hidden qsl:text-ellipsis qsl:whitespace-nowrap qsl:font-medium">{title}</span>
           <Button aria-label={texts.close} className="qsl:flex-none" onClick={onClose} size="icon-sm" title={texts.close} variant="ghost">
             <XIcon />

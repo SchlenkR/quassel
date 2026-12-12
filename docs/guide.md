@@ -171,6 +171,8 @@ dock appears, grows or disappears. It is filled by `ChatMessages` (see actions);
   texts?: Partial<ChatTexts>;
   toolArgumentsText?: (tool: ToolInfo) => string;
   renderTool?: (tool: ToolInfo) => ReactNode | undefined;          // custom rendering per tool
+  describeTool?: (tool: ToolInfo) => ToolDescription | undefined;  // label and icon of a tool in every step view
+  renderTurnSummary?: (turn: ChatTurn) => ReactNode | undefined;   // grouped: host summary per turn instead of the step groups
   renderAction?: (action: PendingAction, text: string) => ReactNode | undefined; // custom action card
   onDismissAction?: (actionId: string) => void;                    // dismiss on the default card
   onLinkClick?: (href: string, label: string) => boolean;          // true = handled
@@ -277,6 +279,67 @@ steps as icons; `chips` = icon plus short text with wrapping; `grouped` = consec
 behind a header line ("12 steps"), from 11 steps on collapsible at the bottom too; `compact` =
 single line; `full` = with arguments and result. `stepState(message)` returns
 `running | thinking | done | error`, chips carry it as `data-state`.
+
+#### Tool labels and icons
+
+By default a tool step shows a wrench and the raw tool name (`ToolInfo.name`, in rows and
+`full` the compact call line). `describeTool(tool)` lets the host name its tools once for every
+place that shows a step: chips and icons, the rows of `compact` and of an expanded `grouped`
+group, the running step on the group header, the `current` chip and the line in `full`, and the
+title and icon of the detail popover. The popover body keeps the raw call line, arguments and result.
+
+```ts
+interface ToolDescription {
+  label?: string;    // replaces the tool name; in rows and full it replaces the call line
+  icon?: ReactNode;  // replaces the wrench
+}
+```
+
+Return `undefined`, or leave a field out, to keep the default for that tool. quassel sizes the
+icon to the step (11, 12 or 14 px; an `svg` inside fills the box, icon fonts get the size as
+font size) and gives it the destructive color when `ToolInfo.isError` is set, so a host icon
+built on `currentColor` turns red with the wrench's rules. The wrapper carries `data-step-icon`.
+Thinking steps keep the sparkles. With a label the `current` chip shows it even when
+`stepsExpandable` is false, where it would otherwise show `texts.currentTool`.
+
+```tsx
+const tools: Record<string, ToolDescription> = {
+  search_issues: { label: "Search issues", icon: <SearchIcon /> },
+  read_file: { label: "Read a file", icon: <FileTextIcon /> },
+};
+<ChatMessages messages={messages} detailMode="chips" describeTool={(tool) => tools[tool.name]} />
+```
+
+#### Turn summaries
+
+A turn is a user message with everything up to the next user message; messages before the
+first user message form a turn without `prompt`. In `grouped` mode `renderTurnSummary(turn)`
+replaces the step groups of each turn with one host rendering, e.g. the host's own account of
+what the agent did. quassel places it in front of the turn's newest answer (the last assistant
+message with text or attachments), so intermediate answers stay above it; a turn without an
+answer gets it at its end. A running turn keeps it in front of the streaming answer, so it does
+not move when the answer arrives.
+
+```ts
+interface ChatTurn {
+  prompt?: Message;            // the user message that opens the turn
+  messages: readonly Message[]; // every message after the prompt, as passed to ChatMessages
+  steps: readonly Message[];   // the thinking and tool steps the summary stands for
+  running: boolean;            // last turn while running
+}
+```
+
+It is called for every turn, also for a running turn without steps yet. Return `undefined` to
+get quassel's default group with all steps of the turn at that place, `null` to show nothing.
+Tools that `renderTool` renders itself stay at their place and are not part of `steps`. The
+summary sits in `data-chat="turn-summary"` with the usual block spacing; with timestamps it
+takes the time of its first step. It works with both transcript modes; other detail modes
+ignore it, and without it `grouped` keeps grouping consecutive steps.
+
+```tsx
+<ChatMessages messages={messages} running={running} detailMode="grouped"
+  renderTurnSummary={(turn) => turn.steps.length === 0 && !turn.running ? null : <WorkSummary turn={turn} />} />
+```
 
 Thinking and tool detail popovers stay within the available viewport space, up to 70 percent
 of the viewport height or 620 px. Long content scrolls inside the body; the title and close
@@ -545,7 +608,7 @@ and transformed ancestors of the composer. Its colors are read from the button's
 - `Avatar` (`author`, `size?`): the initials or image avatar of the multi-party layout.
 - `Markdown` (`text`, `streaming?`), plus `MarkdownLinks` (`onLinkClick`), `MarkdownMentions` (`currentUserId`) and
   `MarkdownCodeBlocks` (`options`, `texts`) as contexts; `markdownPlainText(text)`.
-- `PendingActionCard`, `StepPopover`, `MessageActions`, `WorkingScenes` (`label?`, `compact?`).
+- `PendingActionCard`, `StepPopover` (with `description?` for a `ToolDescription`), `MessageActions`, `WorkingScenes` (`label?`, `compact?`).
 - Helpers: `stepState`, `applyEvent`, `fillText`, `formatAttachmentSize`, `encodeAttachment`,
   `validateAttachmentSelection`, `attachmentCapabilityError`, `timestampLabel`, `useChatAction`,
   `copyChatText`, `copyChatHtml`, `createChatScroll`, `ChatSendContext`, `formatElapsed(ms, texts)` and
@@ -859,7 +922,7 @@ pnpm test       # package tests (node:test, happy-dom, fake timers)
 pnpm build      # build stylesheet and gallery
 ```
 
-The gallery shows read only, input card with a fake agent (alternating text, thinking and
+The gallery shows read only, tool labels with host icons and turn summaries, input card with a fake agent (alternating text, thinking and
 multiple tool calls of 3.5 seconds each, including steering), actions, themes and slots. The
 README images come from `packages/gallery/showcase.html`: scenes via
 `?scene=agent|details|questions|party|team|themes` (`questions` shows the actions: the resolved one

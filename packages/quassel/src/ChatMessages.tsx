@@ -3,7 +3,7 @@ import { type CSSProperties, ReactNode, type RefObject, useCallback, useContext,
 import { createPortal } from "react-dom";
 import { Dialog } from "@base-ui/react/dialog";
 import { createChatScroll, defaultJumpToEndThreshold } from "./chat-scroll";
-import { ChatAnnouncement, ChatAttachment, ChatAuthor, ChatCard, ChatThread, DetailMode, Message, PendingAction, prettyJson, stepState, ToolInfo, TranscriptMode } from "./types";
+import { ChatAnnouncement, ChatAttachment, ChatAuthor, ChatCard, ChatThread, ChatTurn, DetailMode, Message, PendingAction, prettyJson, stepState, ToolInfo, TranscriptMode } from "./types";
 import { ChatTexts, defaultTexts, fillText } from "./texts";
 import { Markdown, MarkdownCodeBlocks, MarkdownLinks, MarkdownMentions, markdownPlainText, MessageMarkdown, type LinkClickHandler } from "./Markdown";
 import { authorOf, Divider, PartyMessage, type PartyHooks } from "./PartyMessage";
@@ -11,8 +11,9 @@ import { StepPopover, stepPopoverOrigin, type StepPopoverOrigin } from "./StepPo
 import { PendingActionCard } from "./PendingActionCard";
 import { WorkingScenes } from "./WorkingScenes";
 import { attachmentDownloadUrl, formatAttachmentSize } from "./attachments";
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, LayersIcon, SparklesIcon, WrenchIcon } from "lucide-react";
-import { appearanceStyle, type ChatAppearance, type TimestampOptions, type CodeBlockOptions, type BubbleOptions, type MessageActionsOptions } from "./options";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, LayersIcon } from "lucide-react";
+import { appearanceStyle, type ChatAppearance, type TimestampOptions, type CodeBlockOptions, type BubbleOptions, type MessageActionsOptions, type ToolDescription } from "./options";
+import { StepIcon } from "./StepIcon";
 import { messageDate, timestampDay, timestampLabel } from "./timestamps";
 import { formatElapsed, useElapsed } from "./elapsed";
 import { MessageActions } from "./MessageActions";
@@ -65,6 +66,12 @@ function defaultArgumentsText(tool: ToolInfo): string {
   return prettyJson(tool.arguments);
 }
 
+type DescribeTool = (tool: ToolInfo) => ToolDescription | undefined;
+
+const describeStep = (message: Message, describeTool: DescribeTool | undefined) => message.tool ? describeTool?.(message.tool) : undefined;
+
+const isAnswer = (message: Message) => message.role === "assistant" && !message.tool && (message.text.trim() !== "" || !!message.attachments?.length);
+
 /**
  * The transcript: its own scroll container with autoscroll while you are at the bottom, and a
  * jump-to-end button as soon as you are reading. Usable read-only without a composer.
@@ -81,6 +88,8 @@ export function ChatMessages({
   texts,
   toolArgumentsText = defaultArgumentsText,
   renderTool,
+  describeTool,
+  renderTurnSummary,
   renderAction,
   onDismissAction,
   onLinkClick,
@@ -132,6 +141,10 @@ export function ChatMessages({
   toolArgumentsText?: (tool: ToolInfo) => string;
   /** Custom rendering for single tools; undefined = default rendering. */
   renderTool?: (tool: ToolInfo) => ReactNode | undefined;
+  /** Label and icon of a tool in every step view; undefined = tool name and wrench. */
+  describeTool?: DescribeTool;
+  /** grouped: one host rendering per turn in place of its steps, in front of the turn's newest answer; undefined = one default group, null = nothing. */
+  renderTurnSummary?: (turn: ChatTurn) => ReactNode | undefined;
   /** Rendering of a pending action by its owner; undefined = generic card. */
   renderAction?: (action: PendingAction, text: string) => ReactNode | undefined;
   onDismissAction?: (actionId: string) => void;
@@ -358,6 +371,32 @@ export function ChatMessages({
   const chipMode = detailMode === "current" || detailMode === "chips" || detailMode === "icons";
   const elapsedAfter = running && toolElapsedThreshold !== false ? toolElapsedThreshold : undefined;
   const groupMode = detailMode === "grouped";
+  const customRenderings = new Map(detailMode === "current" || !renderTool ? [] : visible.flatMap((message) => {
+    const rendering = message.role === "tool" && message.tool ? renderTool(message.tool) : undefined;
+    return rendering === undefined ? [] : [[message, rendering] as const];
+  }));
+  const segments = !groupMode || !renderTurnSummary ? [] : messages.reduce<Message[][]>((all, message) => {
+    if (message.role === "user" || all.length === 0) all.push([]);
+    all[all.length - 1].push(message);
+    return all;
+  }, []);
+  const segmentOf = new Map(segments.flatMap((segment, index) => segment.map((message) => [message, index] as const)));
+  const shownSegments = segments.map((): Message[] => []);
+  visible.forEach((message) => shownSegments[segmentOf.get(message) ?? -1]?.push(message));
+  const turns = segments.map((segment, index) => {
+    const prompt = segment[0].role === "user" ? segment[0] : undefined;
+    const shown = shownSegments[index];
+    const turn: ChatTurn = {
+      prompt,
+      messages: prompt ? segment.slice(1) : segment,
+      steps: shown.filter((message) => isStep(message) && !customRenderings.has(message)),
+      running: running && index === segments.length - 1,
+    };
+    return { turn, before: [...shown].reverse().find(isAnswer) ?? shownSegments[index + 1]?.[0] };
+  });
+  const summarized = new Set(turns.flatMap(({ turn }) => turn.steps));
+  const summaryBefore = new Map(turns.flatMap(({ turn, before }) => before ? [[before, turn] as const] : []));
+  const trailingTurn = turns.find(({ before }) => !before)?.turn;
   const blocks: ReactNode[] = [];
   let lastDay: string | undefined;
   let group: Message[] = [];
@@ -378,6 +417,7 @@ export function ChatMessages({
       running={running}
       texts={allTexts}
       toolArgumentsText={toolArgumentsText}
+      describeTool={describeTool}
       renderAction={renderAction}
       renderAttachment={renderAttachment}
       onDismissAction={onDismissAction}
@@ -409,6 +449,7 @@ export function ChatMessages({
             messages={group}
             texts={allTexts}
             toolArgumentsText={toolArgumentsText}
+            describeTool={describeTool}
           />
         ) : (
           <StepRow
@@ -419,6 +460,7 @@ export function ChatMessages({
             withText={detailMode !== "icons"}
             texts={allTexts}
             toolArgumentsText={toolArgumentsText}
+            describeTool={describeTool}
             toolLabel={detailMode === "current" && !stepsExpandable ? allTexts.currentTool : undefined}
           />
         ),
@@ -432,8 +474,25 @@ export function ChatMessages({
     closeSteps();
     closeAnswers();
   };
+  const pushSummary = (turn: ChatTurn) => {
+    closeGroup();
+    const summary = renderTurnSummary?.(turn);
+    if (summary === undefined) {
+      group = [...turn.steps];
+      closeSteps();
+    } else if (summary !== null && summary !== false) {
+      const key = `turn-${turn.prompt?.key ?? "start"}`;
+      blocks.push(withTime(<div className={stepClasses} data-chat="turn-summary" key={key}>{summary}</div>, key, turn.steps[0]?.at));
+    }
+  };
   let lastParty: Message | undefined;
   visible.forEach((message, index) => {
+    if (summarized.has(message)) return;
+    const turn = summaryBefore.get(message);
+    if (turn) {
+      pushSummary(turn);
+      lastParty = undefined;
+    }
     const date = timestampOptions?.showDaySeparators ? messageDate(message.at) : undefined;
     if (date) {
       const day = timestampDay(date, timestampOptions);
@@ -482,7 +541,7 @@ export function ChatMessages({
       return;
     }
     lastParty = undefined;
-    const customRendering = message.role === "tool" && message.tool && detailMode !== "current" ? renderTool?.(message.tool) : undefined;
+    const customRendering = customRenderings.get(message);
     if (customRendering !== undefined) {
       closeGroup();
       blocks.push(withTime(
@@ -507,6 +566,7 @@ export function ChatMessages({
     closeGroup();
     pushBubble(message, [message], isStep(message) && isStep(visible[index - 1]));
   });
+  if (trailingTurn) pushSummary(trailingTurn);
   closeGroup();
 
   const transcript = (
@@ -602,6 +662,7 @@ function StepRow({
   elapsedAfter,
   texts,
   toolArgumentsText,
+  describeTool,
   toolLabel,
 }: {
   messages: Message[];
@@ -610,6 +671,7 @@ function StepRow({
   elapsedAfter: number | undefined;
   texts: ChatTexts;
   toolArgumentsText: (tool: ToolInfo) => string;
+  describeTool: DescribeTool | undefined;
   toolLabel?: string;
 }) {
   const [detail, setDetail] = useState<{ key: string; position: StepPopoverOrigin }>();
@@ -619,17 +681,13 @@ function StepRow({
     <div className={cn(stepClasses, "qsl:flex qsl:flex-wrap qsl:items-center qsl:gap-x-1.5 qsl:gap-y-1 qsl:pl-6")} data-step="row">
       {messages.map((message) => {
         const thinking = message.role === "thinking";
-        const tool = message.tool;
+        const description = describeStep(message, describeTool);
         const state = stepState(message);
         const running = state === "running" || state === "thinking";
-        const label = thinking ? texts.thinkingChip : toolLabel ?? (tool?.name || message.text || texts.toolChip);
+        const label = thinking ? texts.thinkingChip : description?.label ?? toolLabel ?? (message.tool?.name || message.text || texts.toolChip);
         const content = (
           <>
-            {thinking ? (
-              <SparklesIcon size={11} />
-            ) : (
-              <WrenchIcon className={tool?.isError ? "qsl:text-destructive" : undefined} size={11} />
-            )}
+            <StepIcon description={description} errorClassName="qsl:text-destructive" message={message} size={11} />
             {withText && <span className="qsl:min-w-0 qsl:self-baseline qsl:overflow-hidden qsl:text-ellipsis qsl:whitespace-nowrap">{label}</span>}
             {withText && <ToolElapsed after={elapsedAfter} className="qsl:flex-none qsl:self-baseline" message={message} texts={texts} />}
             {withText && <span className="qsl:inline-flex qsl:w-2.5 qsl:flex-none qsl:items-center qsl:justify-center qsl:text-success">{state === "done" && <CheckIcon size={10} />}</span>}
@@ -661,6 +719,7 @@ function StepRow({
       })}
       {open && detail && (
         <StepPopover
+          description={describeStep(open, describeTool)}
           message={open}
           position={detail.position}
           texts={texts}
@@ -681,6 +740,7 @@ function StepGroup({
   groupExpandable,
   texts,
   toolArgumentsText,
+  describeTool,
 }: {
   messages: Message[];
   /** The step the collapsed header names while the chat runs; undefined = nothing running. */
@@ -690,6 +750,7 @@ function StepGroup({
   groupExpandable: boolean;
   texts: ChatTexts;
   toolArgumentsText: (tool: ToolInfo) => string;
+  describeTool: DescribeTool | undefined;
 }) {
   const [open, setOpen] = useState(false);
   const header = useRef<HTMLButtonElement>(null);
@@ -706,7 +767,9 @@ function StepGroup({
     ? texts.stepGroupErrorOne ?? defaultTexts.stepGroupErrorOne
     : (texts.stepGroupErrorMany ?? defaultTexts.stepGroupErrorMany).replace("{count}", String(errorCount));
   const count = messages.length === 1 ? texts.stepGroupOne : texts.stepGroupMany.replace("{count}", String(messages.length));
-  const runningLabel = runningStep && (runningStep.role === "thinking" ? texts.thinkingChip : runningStep.tool?.name || runningStep.text || texts.toolChip);
+  const runningLabel = runningStep && (runningStep.role === "thinking"
+    ? texts.thinkingChip
+    : describeStep(runningStep, describeTool)?.label ?? (runningStep.tool?.name || runningStep.text || texts.toolChip));
   const summary = (
     <>
       <LayersIcon className={errorCount > 0 ? rowErrorIconClasses : rowIconClasses} size={12} />
@@ -742,7 +805,7 @@ function StepGroup({
       {open && (
         <div className="qsl:mt-0.5 qsl:flex qsl:flex-col qsl:gap-[var(--qsl-tool-group-gap,1px)] qsl:pl-3">
           {messages.map((message) => (
-            <TraceLine className="qsl:pl-3" elapsedAfter={elapsedAfter} expandable={expandable} key={message.key} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />
+            <TraceLine className="qsl:pl-3" describeTool={describeTool} elapsedAfter={elapsedAfter} expandable={expandable} key={message.key} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />
           ))}
         </div>
       )}
@@ -772,6 +835,7 @@ function TraceLine({
   expandable,
   texts,
   toolArgumentsText,
+  describeTool,
 }: {
   message: Message;
   className: string;
@@ -779,21 +843,19 @@ function TraceLine({
   expandable: boolean;
   texts: ChatTexts;
   toolArgumentsText: (tool: ToolInfo) => string;
+  describeTool: DescribeTool | undefined;
 }) {
   const [detailPosition, setDetailPosition] = useState<StepPopoverOrigin>();
   const thinking = message.role === "thinking";
   const tool = message.tool;
+  const description = describeStep(message, describeTool);
   const classes = cn(traceClasses, "qsl:items-center", className);
   const line = cn(rowLineClasses, thinking && "qsl:italic qsl:whitespace-pre-wrap", "qsl:overflow-hidden qsl:text-ellipsis qsl:whitespace-nowrap");
   const content = (
     <>
-      {thinking ? (
-        <SparklesIcon className={rowIconClasses} size={12} />
-      ) : (
-        <WrenchIcon className={tool?.isError ? rowErrorIconClasses : rowIconClasses} size={12} />
-      )}
+      <StepIcon className={rowIconClasses} description={description} errorClassName={rowErrorIconClasses} message={message} size={12} />
       <span className={line}>
-        {message.text}
+        {description?.label ?? message.text}
         {tool && tool.result === undefined && <span className={traceRunningClasses}>{texts.toolRunning}</span>}
         <ToolElapsed after={elapsedAfter} message={message} texts={texts} />
       </span>
@@ -817,6 +879,7 @@ function TraceLine({
       </button>
       {detailPosition && (
         <StepPopover
+          description={description}
           message={message}
           position={detailPosition}
           texts={texts}
@@ -854,6 +917,7 @@ function Bubble({
   expandable,
   texts,
   toolArgumentsText,
+  describeTool,
   renderAction,
   renderAttachment,
   onDismissAction,
@@ -871,6 +935,7 @@ function Bubble({
   expandable: boolean;
   texts: ChatTexts;
   toolArgumentsText: (tool: ToolInfo) => string;
+  describeTool: DescribeTool | undefined;
   renderAction?: (action: PendingAction, text: string) => ReactNode | undefined;
   renderAttachment?: (attachment: ChatAttachment, message: Message) => ReactNode | undefined;
   onDismissAction?: (actionId: string) => void;
@@ -883,18 +948,15 @@ function Bubble({
 
   if (message.role === "thinking" || (message.role === "tool" && message.tool)) {
     if (detailMode === "compact") {
-      return <TraceLine className={stepSpacing} elapsedAfter={elapsedAfter} expandable={expandable} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />;
+      return <TraceLine className={stepSpacing} describeTool={describeTool} elapsedAfter={elapsedAfter} expandable={expandable} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />;
     }
     const thinking = message.role === "thinking";
     const tool = message.tool;
-    const icon = thinking ? (
-      <SparklesIcon className={traceIconClasses} size={12} />
-    ) : (
-      <WrenchIcon className={tool?.isError ? traceErrorIconClasses : traceIconClasses} size={12} />
-    );
+    const description = describeStep(message, describeTool);
+    const icon = <StepIcon className={traceIconClasses} description={description} errorClassName={traceErrorIconClasses} message={message} size={12} />;
     const line = (
       <>
-        {message.text}
+        {description?.label ?? message.text}
         {tool && tool.result === undefined && <span className={traceRunningClasses}>{texts.toolRunning}</span>}
         <ToolElapsed after={elapsedAfter} message={message} texts={texts} />
       </>

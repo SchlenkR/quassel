@@ -1,6 +1,6 @@
 export type {
   Role, ToolInfo, PendingAction, Message, ChatEvent, ChatTextCursor, ChatJournalCursor, ChatAttachment, ChatAttachmentInput,
-  ChatAttachmentCapabilities, ChatStartupStatus, DetailMode, TranscriptMode, StepState, ChatAnnouncement,
+  ChatAttachmentCapabilities, ChatStartupStatus, DetailMode, TranscriptMode, StepState, ChatAnnouncement, ChatTurn,
   ChatAuthor, ChatMention, ChatReaction, ChatThread, ChatCard, ChatBadge,
 } from "./types";
 export { applyEvent, prettyJson, compactToolLine, stepState, channelMessages, threadMessages, summarizeThread, mentionMarkdown } from "./types";
@@ -29,7 +29,7 @@ export {
   MAX_CHAT_ATTACHMENTS, MAX_CHAT_ATTACHMENT_BYTES,
 } from "./attachments";
 export type {
-  ChatAppearance, TimestampOptions, CodeBlockOptions, BubbleOptions, MessageAction, MessageActionsOptions, SendShortcut, ChatMicrophone, MicrophonePress,
+  ChatAppearance, TimestampOptions, CodeBlockOptions, BubbleOptions, ToolDescription, MessageAction, MessageActionsOptions, SendShortcut, ChatMicrophone, MicrophonePress,
 } from "./options";
 export { appearanceStyle } from "./options";
 export {

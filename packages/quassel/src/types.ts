@@ -30,6 +30,18 @@ export function stepState(message: Message): StepState {
   return message.tool !== undefined && message.tool.result === undefined ? "running" : "done";
 }
 
+/** One question and everything up to the next one, for ChatMessages.renderTurnSummary. */
+export interface ChatTurn {
+  /** The user message that opens the turn; undefined for messages before the first one. */
+  prompt?: Message;
+  /** Every message after the prompt up to the next user message, as passed to ChatMessages. */
+  messages: readonly Message[];
+  /** The thinking and tool steps the summary stands for, in transcript order. */
+  steps: readonly Message[];
+  /** The turn is the last one and the chat is running. */
+  running: boolean;
+}
+
 /** A moment worth one screen reader announcement: a finished reply or a new pending action. */
 export type ChatAnnouncement =
   | { kind: "reply"; message: Message }

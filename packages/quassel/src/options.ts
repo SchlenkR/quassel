@@ -35,6 +35,14 @@ export interface BubbleOptions {
   senderLabel?: (message: Message) => string | undefined;
 }
 
+/** How a host presents one tool step; a missing field keeps quassel's default. */
+export interface ToolDescription {
+  /** Replaces the tool name in chips, rows, group headers and the detail popover title. */
+  label?: string;
+  /** Replaces the wrench; quassel sizes it to the step and colors it on errors. */
+  icon?: ReactNode;
+}
+
 export interface MessageAction {
   id: string;
   label: string;

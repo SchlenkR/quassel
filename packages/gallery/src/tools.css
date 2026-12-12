@@ -1,0 +1,27 @@
+.work-summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-left: 24px;
+    font-size: 0.85em;
+    color: var(--qsl-muted-foreground);
+}
+
+.work-summary[data-running] {
+    color: var(--qsl-foreground);
+}
+
+.work-icons {
+    display: inline-flex;
+    gap: 3px;
+}
+
+.work-icons svg {
+    display: block;
+    width: 12px;
+    height: 12px;
+}
+
+.work-icons [data-failed] {
+    color: var(--qsl-destructive);
+}

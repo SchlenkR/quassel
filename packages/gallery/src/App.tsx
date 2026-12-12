@@ -20,10 +20,12 @@ import { useFakeAgent } from "./fakeAgent";
 import { actions, research, steps } from "./samples";
 import { PillDemo } from "./PillDemo";
 import { TeamChat } from "./TeamDemo";
+import { ToolDemo } from "./ToolDemo";
 
 const DEMOS = [
   { id: "read", title: "Read only", note: "Transcript without a composer" },
   { id: "layout", title: "Layout", note: "Message backgrounds and timestamps" },
+  { id: "tools", title: "Tool labels", note: "Host labels, icons and turn summaries" },
   { id: "input", title: "Input card", note: "Stop, interjecting, attachments" },
   { id: "pill", title: "Pill composer", note: "One button: speak, send, stop" },
   { id: "fences", title: "Custom code blocks", note: "Render a progress meter from Markdown" },
@@ -81,6 +83,7 @@ export function App() {
       <main className="stage">
         {demo === "read" && <ReadDemo />}
         {demo === "layout" && <LayoutDemo />}
+        {demo === "tools" && <ToolLabelDemo />}
         {demo === "input" && <InputDemo />}
         {demo === "pill" && <PillDemo />}
         {demo === "fences" && <CodeBlockDemo />}
@@ -117,6 +120,21 @@ function LayoutDemo() {
       </div>
     }>
       <ChatMessages messages={[...research, ...steps]} detailMode="grouped" showTimestamps bubbleOptions={{ userBackgroundFullWidth: fullWidth }} timestampOptions={{ position, timeZone: "UTC" }} />
+    </Stage>
+  );
+}
+
+function ToolLabelDemo() {
+  const [detailMode, setDetailMode] = useState<DetailMode>("grouped");
+  const [summaries, setSummaries] = useState(true);
+  return (
+    <Stage title="Tool labels" note="describeTool gives every tool a label and an icon in all detail modes and in the popover; in grouped mode renderTurnSummary shows one host summary per turn instead of the step groups." head={
+      <div className="layout-controls">
+        <label><input type="checkbox" checked={summaries} onChange={(event) => setSummaries(event.target.checked)} />Summary per turn</label>
+        <Toggles onChange={setDetailMode} value={detailMode} values={MODES} />
+      </div>
+    }>
+      <ToolDemo detailMode={detailMode} summaries={summaries} />
     </Stage>
   );
 }

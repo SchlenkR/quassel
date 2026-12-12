@@ -14,7 +14,9 @@ color, radius, font and font size is a `--qsl-*` variable, with compact defaults
 of them the user sees - only the current step, icons, chips, a collapsible group, single lines
 or everything - and let them switch at runtime. A tool call that runs longer than a few seconds
 shows how long it has been running, on its row and on the collapsed group header, so a slow step
-does not look like a hung one.
+does not look like a hung one. `describeTool` gives each tool the host's own label and icon in
+every detail mode, and in grouped mode `renderTurnSummary` puts the host's own summary of a turn
+in place of its steps, in front of the answer. See [Tool labels and icons](docs/guide.md#tool-labels-and-icons).
 
 ![The same steps as icons, chips and single lines](docs/images/details.png)
 

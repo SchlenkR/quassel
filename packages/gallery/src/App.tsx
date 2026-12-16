@@ -17,13 +17,15 @@ import {
 } from "@schlenkr/quassel";
 import { ChoiceCard } from "./ChoiceCard";
 import { useFakeAgent } from "./fakeAgent";
-import { actions, research, steps } from "./samples";
+import { actions, activity, report, research, steps } from "./samples";
 import { PillDemo } from "./PillDemo";
 import { TeamChat } from "./TeamDemo";
 import { ToolDemo } from "./ToolDemo";
 
 const DEMOS = [
   { id: "read", title: "Read only", note: "Transcript without a composer" },
+  { id: "activity", title: "Activity", note: "Step groups, waiting and system messages" },
+  { id: "markdown", title: "Markdown", note: "Report with lists, tables and a quote" },
   { id: "layout", title: "Layout", note: "Message backgrounds and timestamps" },
   { id: "tools", title: "Tool labels", note: "Host labels, icons and turn summaries" },
   { id: "input", title: "Input card", note: "Stop, interjecting, attachments" },
@@ -82,6 +84,12 @@ export function App() {
       </aside>
       <main className="stage">
         {demo === "read" && <ReadDemo />}
+        {demo === "activity" && <ActivityDemo />}
+        {demo === "markdown" && (
+          <Stage title="Markdown" note="Resize the chat to compare wrapping and horizontal scrolling inside the second table.">
+            <ChatMessages messages={report} maxWidth={660} />
+          </Stage>
+        )}
         {demo === "layout" && <LayoutDemo />}
         {demo === "tools" && <ToolLabelDemo />}
         {demo === "input" && <InputDemo />}
@@ -109,17 +117,47 @@ function ReadDemo() {
   );
 }
 
-function LayoutDemo() {
-  const [fullWidth, setFullWidth] = useState(true);
-  const [position, setPosition] = useState<"aside" | "above">("aside");
+function ActivityDemo() {
+  const [state, setState] = useState<"running" | "waiting">("running");
+  const [messages] = useState(() => activity(Date.now()));
   return (
-    <Stage title="Layout" note="The user background expands independently of the text. Timestamps use the same small size as tool text." head={
+    <Stage title="Activity" note="Expand any group to inspect the steps. Switch to waiting to see the status row."
+      head={<Toggles onChange={setState} value={state} values={["running", "waiting"]} />}>
+      <ChatMessages messages={messages[state]} detailMode="grouped" showTimestamps running />
+    </Stage>
+  );
+}
+
+const layoutMessages = [...research, ...steps.map((message) => ({
+  ...message, at: message.at?.replace("2026-09-26", "2026-09-27"),
+}))];
+
+function LayoutDemo() {
+  const [fullWidth, setFullWidth] = useState(false);
+  const [position, setPosition] = useState<"above" | "aside">("above");
+  const [align, setAlign] = useState<"start" | "end" | "message">("end");
+  const [show, setShow] = useState<"turns" | "all">("turns");
+  const [gap, setGap] = useState(4);
+  const [indent, setIndent] = useState(0);
+  return (
+    <Stage title="Layout" note="Hover over a block or focus a control inside it to reveal its time. The side column always stays on the left." head={
       <div className="layout-controls">
         <label><input type="checkbox" checked={fullWidth} onChange={(event) => setFullWidth(event.target.checked)} />Full row background</label>
-        <label>Timestamps<select value={position} onChange={(event) => setPosition(event.target.value as "aside" | "above")}><option value="aside">Beside the message</option><option value="above">Above the message</option></select></label>
+        <label>Timestamps<select value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
+          <option value="turns">Turn starts and pauses</option><option value="all">Every block</option>
+        </select></label>
+        <label>Position<select value={position} onChange={(event) => setPosition(event.target.value as typeof position)}>
+          <option value="above">Above</option><option value="aside">Aside</option>
+        </select></label>
+        <label>Align<select disabled={position === "aside"} value={align} onChange={(event) => setAlign(event.target.value as typeof align)}>
+          <option value="start">Left</option><option value="end">Right</option><option value="message">Message side</option>
+        </select></label>
+        <label>Gap<input type="range" min={0} max={24} value={gap} onChange={(event) => setGap(Number(event.target.value))} />{gap} px</label>
+        <label>Indent<input type="range" min={0} max={48} value={indent} onChange={(event) => setIndent(Number(event.target.value))} />{indent} px</label>
       </div>
     }>
-      <ChatMessages messages={[...research, ...steps]} detailMode="grouped" showTimestamps bubbleOptions={{ userBackgroundFullWidth: fullWidth }} timestampOptions={{ position, timeZone: "UTC" }} />
+      <ChatMessages messages={layoutMessages} detailMode="grouped" showTimestamps bubbleOptions={{ userBackgroundFullWidth: fullWidth }}
+        timestampOptions={{ position, align, show, gap, indent, timeZone: "UTC", showDaySeparators: true }} />
     </Stage>
   );
 }
@@ -181,7 +219,6 @@ function InputDemo() {
           detailMode={detailMode}
           transcriptMode={transcriptMode}
           emptyState={<div className="empty">Ask a question and feel free to interject while the agent is running.{suggestionCount > 0 && " Use Up and Down to browse suggestions and Tab to edit one."}</div>}
-          messageActions={{ copy: true }}
           messages={messages}
           running={running}
           showTimestamps={showTimestamps}
@@ -198,7 +235,7 @@ function CodeBlockDemo() {
     <Stage title="Custom code blocks" note="Open the progress fence to see what the reader sees while the value is streaming." head={
       <button className="toggle" onClick={() => setClosed(!closed)} type="button">{closed ? "Open fence" : "Close fence"}</button>
     }>
-      <ChatMessages messages={[{ key: "progress", role: "assistant", text: closed ? text + "\n```" : text }]} running working={false}
+      <ChatMessages messages={[{ key: "progress", role: "assistant", text: closed ? text + "\n```" : text }]} running
         codeBlockOptions={{ showCopyButton: true, renderers: {
           progress: ({ text, complete }) => complete
             ? <label>Upload progress <progress max={100} value={Number(text)} /> {text}%</label>
@@ -255,12 +292,12 @@ function ActionDemo() {
     dispatch({ kind: "action", actionId: crypto.randomUUID(), owner: null, text: `Apply "${text}" as is?`, payload: {}, at });
   };
   return (
-    <Stage note="Open actions sit above the composer, resolved ones in the transcript; renderAction replaces the default card. Sending asks a new question." title="Actions">
+    <Stage note="Open actions sit above the composer. Approved and dismissed actions stay in the transcript. Send a message to add another action." title="Actions">
       <ChatPanel className="panel" composer={<ChatInputToolbar onSend={ask} rows={1} />} maxWidth={760}>
         <ChatMessages
           messages={messages}
           onDismissAction={(actionId) => resolve(actionId, "dismissed", null)}
-          renderAction={(action, text) => action.owner === "choice"
+          renderAction={(action, text) => action.owner === "choice" && !action.status
             ? <ChoiceCard action={action} onChoose={(option) => resolve(action.actionId, "approved", option)} text={text} />
             : undefined}
         />
@@ -313,7 +350,7 @@ function SlotDemo() {
     <Stage note="QuasselProvider replaces the button with one of the host; quassel's layout classes stay in effect." title="Slots">
       <QuasselProvider components={{ Button: PlainButton }}>
         <ChatPanel className="panel" composer={<ChatInputToolbar onSend={(text) => agent.send(text)} onStop={() => agent.stop()} rows={1} running={running} />}>
-          <ChatMessages messageActions={{ copy: true }} messages={messages.length ? messages : research} running={running} />
+          <ChatMessages messages={messages.length ? messages : research} running={running} />
         </ChatPanel>
       </QuasselProvider>
     </Stage>

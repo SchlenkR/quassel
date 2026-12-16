@@ -20,9 +20,14 @@ in place of its steps, in front of the answer. See [Tool labels and icons](docs/
 
 ![The same steps as icons, chips and single lines](docs/images/details.png)
 
-**Pending actions.** The agent waits for input: a generic card with dismiss, or the host's own
-rendering per action owner. Open actions sit right above the input, like a question in a terminal
-agent; resolved actions stay in the transcript as a record.
+**Pending actions.** Open actions sit above the composer. The default `PendingActionCard`
+places the question above the waiting hint and optional dismiss button. After approval or
+dismissal, the question appears in muted text above the result or reason in the transcript.
+Use `renderAction` to supply a form for a particular owner.
+
+**System messages.** Set `tone` on a system event or message to `"neutral"` (default),
+`"warning"` or `"error"`. The producer selects the tone. `renderSystemIcon(message)` on
+`ChatMessages` can replace the neutral icon. Warning and error icons have accessible labels.
 
 **Multi-party conversations.** Colored bubbles with labels for agents that talk to each other.
 
@@ -61,7 +66,7 @@ variables too.
   actions are announced once, with the host in control of the wording.
 - Complete English and German UI labels through `englishTexts` / `germanTexts`; `texts` can override any label (English by default).
 - Grouped steps show their error count even while collapsed.
-- One text size per host, a fixed small size and shared Markdown typography (see below).
+- One base size, adjustable secondary text and shared Markdown typography.
 
 ## Install
 
@@ -163,11 +168,9 @@ to show them elsewhere, or use `detailsContainer={null}` when the host displays 
 ## Text size
 
 quassel defaults to 13px. Set `--qsl-font-size` on a wrapper, or `1em` to inherit the host's
-font size. Messages, the composer, action cards and text buttons use that base with line height
-1.5, the pill input included. All small UI text, including tools and timestamps, uses 85% with
-line height 1.4.
-`--qsl-font` and `--qsl-mono` select the font families. There are no other typography inputs.
-Sizes derive from an absolute base, so nested small elements never compound.
+font size. Messages, steps, timestamps and the composer use that base with line height 1.4.
+`--qsl-line-height` sets the shared line height. `--qsl-small-scale` defaults to 1 and scales
+secondary text relative to the base. `--qsl-font` and `--qsl-mono` select the font families.
 
 `Markdown` uses the same typography in answers and standalone documents:
 
@@ -178,12 +181,53 @@ Sizes derive from an absolute base, so nested small elements never compound.
 User message backgrounds fit their text by default, with one uniform corner radius
 (`--qsl-bubble-radius`) and a compact padding (`--qsl-bubble-padding-x`, `--qsl-bubble-padding-y`).
 `bubbleOptions={{ userBackgroundFullWidth: true }}` fills the available row instead.
-Timestamps sit beside messages by default; `timestampOptions={{ position: "above" }}` moves
-them above, aligned to the side of their message. Message gaps and tool row spacing remain configurable through `appearance`.
 
-For 0.6, replace separate size and line-height overrides with `--qsl-font-size` and remove
-all typography fields from `appearance` and timestamp options. The [migration guide](docs/guide.md#migration-to-06)
-lists the removed variables and options.
+### Transcript layout
+
+`ChatPanel` and `ChatMessages` share a 12px horizontal inset, reduced to 8px below 360px
+of chat width. Set `horizontalPadding` or `--qsl-chat-horizontal-padding` to override it.
+For spacing, pass `appearance` or set the corresponding CSS variables on a wrapper.
+Numbers are pixels and strings are CSS lengths.
+
+| `ChatAppearance` | CSS variable | Default |
+|---|---|---|
+| `messageGap` | `--qsl-chat-message-gap` | 8px between blocks |
+| `denseMessageGap` | `--qsl-chat-dense-message-gap` | 4px between steps |
+| `resultGap` | `--qsl-chat-result-gap` | 4px from steps to the answer |
+| `turnGap` | `--qsl-chat-turn-gap` | 16px before a user prompt or day divider |
+| `answerPartGap` | `--qsl-chat-answer-part-gap` | 8px between parts of an answer |
+
+A group starts with its icon and counts, then the active step and the disclosure arrow.
+Open it to see the individual steps along a guide line. While `running`, the active step
+shows a moving highlight, or the icon pulses in icon mode. A growing answer shows a caret.
+Otherwise a status line displays `texts.working`. Set `--qsl-wave-base` (muted text mixed
+with the background), `--qsl-wave-highlight` (foreground mixed with CanvasText) and
+`--qsl-wave-duration` (1.4s) to adjust the highlight. Reduced motion keeps it static.
+
+Timestamps are off by default. With `showTimestamps`, `timestampOptions.show` defaults to
+`"turns"`. A time appears at turn starts, on a new day and after a pause of at least five
+minutes between consecutive dated entries (`pauseAfter: 300000` in milliseconds). Hover or
+focus within a block to see its time. Use `show: "all"` for every block. Set
+`showDaySeparators: true` for centered dates between lines.
+
+- `position: "above"` places the time above the block. `align` accepts `"end"` (default),
+  `"start"` or `"message"`. The `"aside"` column stays at the start regardless of `align`.
+- `gap` sets the vertical or sideways distance to the block. `indent` sets the distance
+  from the chosen edge. They override `--qsl-timestamp-gap` (4px) and `--qsl-timestamp-indent` (0px).
+
+Markdown headings scale from 1.65 to 1 times the base. H2 uses `--qsl-heading-accent`
+(default `--qsl-primary`). Horizontal rules require an explicit divider. Quotes have a neutral
+edge and a transparent `--qsl-blockquote-background`. Compact tables scroll locally.
+Numeric columns align right unless Markdown specifies an alignment.
+
+### Upgrading from 0.13
+
+- Set `--qsl-small-scale: 0.85` for smaller secondary text and `horizontalPadding={24}` for the old inset.
+- Use `timestampOptions={{ position: "aside", show: "all", gap: 8 }}` for the previous side column.
+  Use `{ align: "message", show: "all" }` for times above each block on the message side.
+- Pass `working={<WorkingScenes />}` for animated scenes. Custom indicators appear throughout a run.
+- The red system edge is gone. Producers must mark failures with `tone: "error"`.
+  Generic actions now render without a surrounding Card. See the [migration guide](docs/guide.md#upgrading-from-013).
 
 ## Development
 

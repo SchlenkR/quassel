@@ -84,8 +84,8 @@ export function PartyMessage({
   return (
     <div
       className={cn(
-        "qsl:group/message qsl:relative qsl:mx-[calc(var(--qsl-party-row-inset,12px)*-1)] qsl:grid qsl:grid-cols-[var(--qsl-avatar-size,32px)_minmax(0,1fr)] qsl:gap-x-3 qsl:rounded-[var(--qsl-party-row-radius,10px)] qsl:px-[var(--qsl-party-row-inset,12px)] qsl:transition-colors",
-        grouped ? "qsl:mt-0 qsl:py-0.5" : "qsl:mt-[var(--qsl-chat-dense-message-gap,3px)] qsl:py-[var(--qsl-party-row-padding,8px)]",
+        "qsl:group/message qsl:relative qsl:mx-[calc(var(--qsl-party-row-inset,min(12px,var(--qsl-chat-inset)))*-1)] qsl:grid qsl:grid-cols-[var(--qsl-avatar-size,32px)_minmax(0,1fr)] qsl:gap-x-3 qsl:rounded-[var(--qsl-party-row-radius,10px)] qsl:px-[var(--qsl-party-row-inset,min(12px,var(--qsl-chat-inset)))] qsl:transition-colors",
+        grouped ? "qsl:py-0.5" : "qsl:py-[var(--qsl-party-row-padding,8px)]",
         highlighted && "qsl:bg-[var(--qsl-highlight-background,color-mix(in_srgb,var(--qsl-warning)_12%,transparent))] qsl:shadow-[inset_2px_0_0_var(--qsl-highlight-edge,var(--qsl-warning))]",
       )}
       data-highlighted={highlighted || undefined}
@@ -197,7 +197,7 @@ function ThreadSummary({ message, thread, hooks, texts, timestampOptions }: {
     {others.length > 0 && <span className="qsl:flex qsl:gap-[3px]">{others.slice(0, 5).map((participant) => <span key={participant.id}>{hooks.renderAvatar?.(participant, message) ?? <Avatar author={participant} size={20} />}</span>)}</span>}
     <span className="qsl:font-semibold qsl:text-[var(--qsl-thread-summary-foreground,var(--qsl-primary))]">{count}</span>
     {hooks.renderMessageDecorations?.(message, "thread")}
-    {last && <span className="qsl:min-w-0 qsl:overflow-hidden qsl:text-small qsl:text-ellipsis qsl:text-muted-foreground">{fillText(texts.threadLastReply ?? defaultTexts.threadLastReply!, { time: timestampLabel(last, timestampOptions) })}</span>}
+    {last && <span className="qsl:min-w-0 qsl:overflow-hidden qsl:text-small qsl:tabular-nums qsl:text-ellipsis qsl:text-muted-foreground">{fillText(texts.threadLastReply ?? defaultTexts.threadLastReply!, { time: timestampLabel(last, timestampOptions) })}</span>}
   </>;
   const classes = cn(
     "qsl:mt-2 qsl:-ml-1.5 qsl:inline-flex qsl:max-w-full qsl:items-center qsl:gap-2 qsl:rounded-[var(--qsl-thread-summary-radius,8px)] qsl:py-1 qsl:pr-2.5 qsl:pl-1.5 qsl:whitespace-nowrap qsl:transition-colors",
@@ -210,14 +210,14 @@ function ThreadSummary({ message, thread, hooks, texts, timestampOptions }: {
     : <div className={classes} data-chat="thread-summary">{content}</div>;
 }
 
-export function Divider({ label, kind }: { label: string; kind: "day" | "unread" | "thread" }) {
+export function Divider({ label, kind, day }: { label: string; kind: "day" | "unread" | "thread"; day?: string }) {
   return (
     <div className={cn(
-      "qsl:mt-[var(--qsl-chat-message-gap,10px)] qsl:mb-1 qsl:flex qsl:items-center qsl:gap-3 qsl:text-small qsl:font-medium qsl:whitespace-nowrap",
+      "qsl:flex qsl:items-center qsl:gap-3 qsl:text-small qsl:font-medium qsl:tabular-nums qsl:whitespace-nowrap",
       "qsl:before:h-px qsl:before:flex-1 qsl:before:content-[''] qsl:after:h-px qsl:after:flex-1 qsl:after:content-['']",
       kind === "unread"
         ? "qsl:text-[var(--qsl-unread-color,var(--qsl-primary))] qsl:before:bg-[color-mix(in_srgb,var(--qsl-unread-color,var(--qsl-primary))_35%,transparent)] qsl:after:bg-[color-mix(in_srgb,var(--qsl-unread-color,var(--qsl-primary))_35%,transparent)]"
         : "qsl:text-muted-foreground qsl:before:bg-border-soft qsl:after:bg-border-soft",
-    )} data-chat={kind === "day" ? "day-separator" : kind === "unread" ? "unread-divider" : "thread-divider"} role="separator">{label}</div>
+    )} data-day={day} data-chat={kind === "day" ? "day-separator" : kind === "unread" ? "unread-divider" : "thread-divider"} role="separator">{label}</div>
   );
 }

@@ -116,9 +116,38 @@
     --radius-2xl: var(--qsl-radius-2xl, calc(var(--qsl-radius) * 1.8));
 }
 
+@keyframes qsl-text-wave {
+    from { background-position: 100% center; }
+    to { background-position: 0 center; }
+}
+
+@utility text-wave {
+    color: var(--qsl-foreground);
+
+    @supports (background-clip: text) {
+        @media (prefers-reduced-motion: no-preference) and (not (forced-colors: active)) {
+            --qsl-wave-ink: var(--qsl-wave-base, color-mix(in srgb, var(--qsl-muted-foreground) 90%, var(--qsl-background)));
+            --qsl-wave-peak: var(--qsl-wave-highlight, color-mix(in srgb, var(--qsl-foreground) 35%, CanvasText));
+            background-image: linear-gradient(100deg, var(--qsl-wave-ink) 34%, var(--qsl-wave-peak) 48% 52%, var(--qsl-wave-ink) 66%);
+            background-size: 320% 100%;
+            background-clip: text;
+            color: transparent;
+            animation: qsl-text-wave var(--qsl-wave-duration, 1.4s) linear infinite;
+        }
+    }
+}
+
+@utility chat-inset {
+    --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 12px);
+
+    @container chat (width < 360px) {
+        --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 8px);
+    }
+}
+
 @utility text-body {
     font-size: var(--qsl-base);
-    line-height: 1.5;
+    line-height: var(--qsl-line-height, 1.4);
 
     &:where([data-quassel]:not([data-quassel] *)) {
         font-size: var(--qsl-font-size, 13px);
@@ -126,8 +155,8 @@
 }
 
 @utility text-small {
-    font-size: calc(var(--qsl-base) * 0.85);
-    line-height: 1.4;
+    font-size: calc(var(--qsl-base) * var(--qsl-small-scale, 1));
+    line-height: var(--qsl-line-height, 1.4);
 }
 
 @utility pill-row {
@@ -171,7 +200,7 @@
     padding: 12px 8px;
     border-radius: 24px;
     font-size: var(--qsl-base);
-    line-height: 1.5;
+    line-height: var(--qsl-line-height, 1.4);
 
     &:focus-visible {
         outline: 2px solid var(--qsl-primary);
@@ -286,7 +315,83 @@
 }
 
 @layer components {
+    [data-quassel-transcript] time[data-timestamp="reveal"] {
+        position: absolute;
+        inset-inline-end: var(--qsl-timestamp-indent, 0px);
+        bottom: 100%;
+        z-index: 2;
+        opacity: 0;
+        pointer-events: none;
+        user-select: none;
+        white-space: nowrap;
+        background: var(--qsl-background);
+        box-shadow: 0 0 0 1px var(--qsl-border-soft);
+        border-radius: 4px;
+        padding: 2px 6px;
+
+        @media (prefers-reduced-motion: no-preference) {
+            transition: opacity 120ms ease;
+        }
+    }
+
+    [data-quassel-transcript] :is([data-step="row"], [data-step="line"], [data-chat="answer-part"]):has(time[data-timestamp]) {
+        position: relative;
+    }
+
+    [data-quassel-transcript] [data-timestamp-align="start"] time[data-timestamp="reveal"] {
+        inset-inline: var(--qsl-timestamp-indent, 0px) auto;
+    }
+
+    [data-quassel-transcript] [data-timestamp-position="above"] > time[data-timestamp="reveal"] {
+        inset-inline: auto;
+    }
+
+    [data-quassel-transcript] [data-timestamp-position="aside"] > time[data-timestamp="reveal"] {
+        position: relative;
+        inset: auto;
+        padding: 0;
+        white-space: normal;
+    }
+
+    [data-quassel-transcript] :is(:hover, :focus-within) > time[data-timestamp="reveal"] {
+        opacity: 1;
+    }
+
+    [data-quassel-transcript] [data-chat-block]:has(:is(:hover, :focus-within) > time[data-timestamp]) > time[data-timestamp="reveal"] {
+        opacity: 0;
+    }
+
+    /* Hidden controls must not reserve a row between messages. */
+    @media (hover: hover) {
+        [data-quassel-transcript] :is([data-chat-block="answer"], [data-chat-block="user"]) [data-chat="message-actions"] {
+            position: absolute;
+            top: 100%;
+            right: 0;
+            z-index: 1;
+            max-width: 100%;
+            background: var(--qsl-background);
+        }
+    }
+
+    [data-quassel-markdown][data-streaming] > div > :last-child {
+        &:is(p, h1, h2, h3, h4, h5, h6)::after,
+        &:is(ul, ol) > li:last-child::after,
+        &:is(blockquote) > p:last-child::after,
+        &:is(pre) > code::after,
+        & > pre > code::after,
+        &[data-quassel-table] tbody > tr:last-child > td:last-child::after {
+            content: "";
+            position: absolute;
+            margin: 0.2em 0 0 1px;
+            width: 2px;
+            height: 1em;
+            background: currentColor;
+        }
+    }
+
     [data-quassel-markdown] {
+        --qsl-md-unit: calc(var(--qsl-base) / 13);
+        min-width: 0;
         overflow-wrap: anywhere;
         white-space: normal;
     }
@@ -300,39 +405,41 @@
     }
 
     [data-quassel-markdown] :where(h1, h2, h3, h4, h5, h6) {
-        font-weight: 700;
+        font-weight: 600;
+        line-height: 1.35;
         color: inherit;
     }
 
     [data-quassel-markdown] h1 {
-        margin: 1.5em 0 0.8em;
-        font-size: calc(var(--qsl-base) * 1.6);
-        line-height: 1.25;
+        margin-block: calc(24 * var(--qsl-md-unit)) calc(8 * var(--qsl-md-unit));
+        font-size: calc(var(--qsl-base) * 1.65);
+        font-weight: 700;
     }
 
     [data-quassel-markdown] h2 {
-        margin: 2em 0 0.6em;
-        padding-bottom: 0.3em;
-        border-bottom: 1px solid var(--qsl-border-soft, var(--qsl-border));
-        font-size: calc(var(--qsl-base) * 1.3);
-        line-height: 1.3;
+        margin-block: calc(22 * var(--qsl-md-unit)) calc(6 * var(--qsl-md-unit));
+        font-size: calc(var(--qsl-base) * 1.35);
+        color: var(--qsl-heading-accent, var(--qsl-primary));
     }
 
     [data-quassel-markdown] h3 {
-        margin: 1.6em 0 0.5em;
-        font-size: calc(var(--qsl-base) * 1.1);
-        line-height: 1.35;
+        margin-block: calc(18 * var(--qsl-md-unit)) calc(4 * var(--qsl-md-unit));
+        font-size: calc(var(--qsl-base) * 1.15);
     }
 
     [data-quassel-markdown] :where(h4, h5, h6) {
-        margin: 1.2em 0 0.3em;
+        margin-block: calc(12 * var(--qsl-md-unit)) calc(4 * var(--qsl-md-unit));
         font-size: var(--qsl-base);
-        line-height: 1.4;
         color: var(--qsl-muted-foreground);
     }
 
-    [data-quassel-markdown] :where(p, ul, ol, blockquote, [data-quassel-table]) {
-        margin-block: 0.75em;
+    [data-quassel-markdown] :where(p, ul, ol, blockquote, pre, [data-quassel-code], [data-quassel-table]) {
+        margin-top: calc(8 * var(--qsl-md-unit));
+    }
+
+    [data-quassel-markdown] :where(h1, h2, h3, h4, h5, h6) + p,
+    [data-quassel-markdown] [data-quassel-code] > pre {
+        margin-top: 0;
     }
 
     [data-quassel-markdown] :where(ul, ol) {
@@ -348,7 +455,6 @@
     }
 
     [data-quassel-markdown] li {
-        margin-block: 0.4em;
         padding-left: 0.25em;
     }
 
@@ -356,12 +462,15 @@
         color: var(--qsl-muted-foreground);
     }
 
-    [data-quassel-markdown] li :where(ul, ol) {
-        margin-block: 0.3em 0;
+    [data-quassel-markdown] p + :where(ul, ol),
+    [data-quassel-markdown] li > :where(ul, ol),
+    [data-quassel-markdown] li + li {
+        margin-top: calc(4 * var(--qsl-md-unit));
     }
 
-    [data-quassel-markdown] li > p {
-        margin: 0;
+    [data-quassel-markdown] li + li:has(> p ~ p),
+    [data-quassel-markdown] li:has(> p ~ p) + li {
+        margin-top: calc(8 * var(--qsl-md-unit));
     }
 
     [data-quassel-markdown] code {
@@ -374,7 +483,6 @@
     }
 
     [data-quassel-markdown] pre {
-        margin-block: 0.9em;
         padding: 0.85em 1.05em;
         border: 1px solid var(--qsl-code-border, var(--qsl-border));
         border-radius: 0.7em;
@@ -403,43 +511,54 @@
     }
 
     [data-quassel-markdown] blockquote {
-        padding: 0.25em 1em;
-        border-left: 3px solid var(--qsl-primary);
-        background: var(--qsl-blockquote-background, color-mix(in srgb, var(--qsl-primary) 6%, transparent));
+        padding-inline: calc(8 * var(--qsl-md-unit));
+        border-left: 2px solid var(--qsl-border);
+        background: var(--qsl-blockquote-background, transparent);
         color: var(--qsl-muted-foreground);
+    }
+
+    [data-quassel-markdown] table {
+        word-break: normal;
+        font-variant-numeric: tabular-nums;
     }
 
     [data-quassel-markdown] :where(th, td) {
         max-width: 44ch;
-        padding: 0.5em 0.85em;
-        border: 1px solid var(--qsl-border);
+        padding: calc(2 * var(--qsl-md-unit)) calc(6 * var(--qsl-md-unit));
+        border-bottom: 1px solid var(--qsl-border);
+        line-height: 1.35;
         text-align: left;
         vertical-align: top;
+        overflow-wrap: break-word;
+    }
+
+    [data-quassel-markdown] :where(th, td) + :where(th, td) {
+        border-left: 1px solid var(--qsl-border);
     }
 
     [data-quassel-markdown] th {
+        padding-block: var(--qsl-md-unit);
         background: var(--qsl-secondary);
-        font-weight: 700;
-    }
-
-    [data-quassel-markdown] tbody tr:nth-child(even) {
-        background: color-mix(in srgb, var(--qsl-secondary) 35%, transparent);
+        font-weight: 600;
     }
 
     [data-quassel-markdown] hr {
-        margin-block: 1.6em;
-        border-color: var(--qsl-border);
+        margin-block: calc(16 * var(--qsl-md-unit));
+        border-top: 1px solid var(--qsl-border-soft, var(--qsl-border));
     }
 
-    [data-quassel-markdown] > div > :first-child {
+    [data-quassel-markdown] > div > :first-child,
+    [data-quassel-markdown] blockquote > :first-child,
+    [data-quassel-markdown] li > p:first-child {
         margin-top: 0;
     }
 
-    [data-quassel-markdown] > div > :last-child {
+    [data-quassel-markdown] > div > :last-child,
+    [data-quassel-markdown] blockquote > :last-child {
         margin-bottom: 0;
     }
 
-    :where([data-tone="on-color"]) [data-quassel-markdown] :where(a, blockquote, h4, h5, h6) {
+    [data-tone="on-color"] [data-quassel-markdown] :is(a, blockquote, h1, h2, h3, h4, h5, h6) {
         color: inherit;
     }
 }
@@ -512,7 +631,7 @@
     }
 
     :where([data-quassel]:not([data-quassel] *)) {
-        line-height: 1.5;
+        line-height: var(--qsl-line-height, 1.4);
         -webkit-text-size-adjust: 100%;
         tab-size: 4;
         font-family: var(--qsl-font);
@@ -563,8 +682,8 @@
     }
 
     :where([data-quassel], [data-quassel] *):where(small, sub, sup) {
-        font-size: calc(var(--qsl-base) * 0.85);
-        line-height: 1.4;
+        font-size: calc(var(--qsl-base) * var(--qsl-small-scale, 1));
+        line-height: var(--qsl-line-height, 1.4);
     }
 
     :where([data-quassel], [data-quassel] *):where(sub, sup) {

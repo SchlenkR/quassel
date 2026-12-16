@@ -2,12 +2,12 @@ import type { Message } from "@schlenkr/quassel";
 
 const at = (minute: number) => `2026-09-26T09:${String(minute).padStart(2, "0")}:00Z`;
 
-const tool = (key: string, name: string, args: string, result: string | undefined, minute: number, isError = false): Message => ({
+const tool = (key: string, name: string, args: string, result: string | undefined, time: number | string, isError = false): Message => ({
   key,
   role: "tool",
   text: `${name} ${args}`,
   closed: true,
-  at: at(minute),
+  at: typeof time === "number" ? at(time) : time,
   tool: { id: key, name, arguments: args, result, isError },
 });
 
@@ -49,6 +49,53 @@ export const research: Message[] = [
   tool("t6", "run_tests", '{ "filter": "auth" }', undefined, 15),
 ];
 
+export const report: Message[] = [
+  { key: "report-request", role: "user", text: "How did our two demo sites perform in May?" },
+  {
+    key: "report", role: "assistant", closed: true,
+    text: [
+      "# May traffic report",
+      "",
+      "Both sites together received 2,000 visits, the same total as in April.",
+      "",
+      "## Changes by site",
+      "",
+      "| Site | April | May | Change | Cost |",
+      "| --- | --- | --- | --- | --- |",
+      "| North | 1,200 | 1,250 | +4.17% | $42.50 |",
+      "| South | 800 | 750 | -6.25% | $28.00 |",
+      "",
+      "North gained exactly as many visits as South lost.",
+      "",
+      "### What to check",
+      "",
+      "Start with the two largest changes.",
+      "",
+      "- Compare referral sources for North.",
+      "- Check the campaign calendar for South.",
+      "  - Include the last week of April.",
+      "  - Exclude internal previews.",
+      "",
+      "#### Data quality",
+      "",
+      "> The counts exclude automated requests. A repeat visitor can contribute several visits.",
+      "",
+      "## Channel breakdown",
+      "",
+      "| Site | Direct | Search | Referrals | Newsletter | Advertising | Partnerships | Community | Bookmarks | Promotions | Unclassified | Total |",
+      "| :--- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | ---: |",
+      "| North | 300 | 320 | 150 | 110 | 90 | 80 | 70 | 60 | 50 | 20 | 1,250 |",
+      "| South | 180 | 200 | 100 | 80 | 60 | 40 | 30 | 30 | 20 | 10 | 750 |",
+      "",
+      "Search was the largest source of visits for both sites. It accounted for 520 visits, or 26% of the combined total.",
+      "",
+      "---",
+      "",
+      "The [demo project](https://example.com) publishes the next report in June.",
+    ].join("\n"),
+  },
+];
+
 export const steps: Message[] = [
   { key: "s-u", role: "user", text: "Summarize yesterday's build failures.", closed: true, at: at(20) },
   { key: "s-th", role: "thinking", text: "List the failed runs, then read their logs.", closed: true, at: at(20) },
@@ -65,6 +112,28 @@ export const steps: Message[] = [
   },
 ];
 
+export function activity(now: number) {
+  const time = (seconds: number) => new Date(now - seconds * 1000).toISOString();
+  const waiting: Message[] = [
+    { key: "start", role: "system", text: "Scheduled check started for **demo-project**.", at: time(95) },
+    tool("list", "List files", "{}", "12 files", time(90)),
+    tool("read", "Read configuration", "{}", "OK", time(82)),
+    { key: "ready", role: "assistant", text: "The configuration is valid.", closed: true, at: time(74) },
+    { key: "retry", role: "system", text: "Checking the latest export.", at: time(60) },
+    tool("load", "Read report", "{}", "File missing", time(56), true),
+    tool("backup", "Find backup", "{}", "Found", time(49)),
+    { key: "missing", role: "system", tone: "error", text: "Could not open `report.csv`.", at: time(45) },
+    { key: "old", role: "system", tone: "warning", text: "The backup is two days old.", at: time(40) },
+    { key: "request", role: "user", text: "Check the backup for missing rows.", at: time(20) },
+  ];
+  const running = [
+    ...waiting,
+    tool("open", "Open backup", "{}", "Ready", time(15)),
+    tool("check", "Checking rows", "{}", undefined, time(5)),
+  ];
+  return { waiting, running };
+}
+
 export const actions: Message[] = [
   { key: "q-u", role: "user", text: "Prepare the release notes for 2.4.", closed: true, at: at(30) },
   {
@@ -76,6 +145,16 @@ export const actions: Message[] = [
     action: { actionId: "c1", owner: "choice", payload: { options: ["Developers", "End users"] }, status: "approved", result: "End users" },
   },
   { key: "q-a", role: "assistant", text: "Got it - plain language, no internals.", closed: true, at: at(31) },
+  {
+    key: "q-summary", role: "action", text: "Include a short summary?",
+    action: { actionId: "summary", owner: null, payload: {}, status: "approved", result: "Added a two-line summary." },
+    at: at(31),
+  },
+  {
+    key: "q-appendix", role: "action", text: "Attach the full change log?",
+    action: { actionId: "appendix", owner: null, payload: {}, status: "dismissed", result: "The draft already links to it." },
+    at: at(31),
+  },
   {
     key: "q-2",
     role: "action",

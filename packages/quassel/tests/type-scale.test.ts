@@ -33,7 +33,11 @@ test("step rows use the UI font in every detail level", () => {
     const rows = [...container.querySelectorAll("[data-step=chip], [data-step=group], [data-step=line], [data-step=detail]")];
     assert.ok(rows.length > 0, mode);
     rows.forEach((row) => assert.deepEqual(monospace(row).filter((node) => node.tagName !== "PRE"), [], mode));
-    rows.forEach((row) => assert.ok([row, ...row.querySelectorAll("*")].some((node) => node.classList.contains("qsl:text-small")), mode));
+    for (const row of rows) {
+      const label = row.getAttribute("data-step") === "group" ? row.firstElementChild! : row;
+      assert.ok(label.classList.contains("qsl:text-small"), mode);
+      assert.ok(label.classList.contains("qsl:tabular-nums"), mode);
+    }
   });
 });
 
@@ -47,11 +51,11 @@ test("tool arguments and results stay monospace", () => {
   });
 });
 
-test("the built stylesheet contains only the fixed type scale", () => {
+test("the built stylesheet defaults to a shared size and line height with an adjustable secondary scale", () => {
   const css = readFileSync(new URL("../build/chat.css", import.meta.url), "utf8");
   const allowed = {
-    "font-size": new Set(["var(--qsl-font-size, 13px)", "var(--qsl-base)", "calc(var(--qsl-base) * 0.85)", "calc(var(--qsl-base) * 1.6)", "calc(var(--qsl-base) * 1.3)", "calc(var(--qsl-base) * 1.1)", "0.9em", "inherit"]),
-    "line-height": new Set(["1.5", "1.4", "1.25", "1.3", "1.35", "inherit"]),
+    "font-size": new Set(["var(--qsl-font-size, 13px)", "var(--qsl-base)", "calc(var(--qsl-base) * var(--qsl-small-scale, 1))", "calc(var(--qsl-base) * 1.65)", "calc(var(--qsl-base) * 1.35)", "calc(var(--qsl-base) * 1.15)", "0.9em", "inherit"]),
+    "line-height": new Set(["var(--qsl-line-height, 1.4)", "1.35", "inherit"]),
   };
   for (const property of ["font-size", "line-height"] as const) {
     const declarations = [...css.matchAll(new RegExp(`(?:^|[;{\\s])${property}:\\s*([^;{}]+);`, "gm"))];
@@ -69,7 +73,7 @@ test("the built stylesheet contains only the fixed type scale", () => {
   assert.doesNotMatch(options, /^\s*(?:fontSize|lineHeight|toolFontScale|fontScale)\??:/m);
 });
 
-test("messages, input and pending action buttons use body text while notices stay small", () => {
+test("messages, input and pending action buttons use body text and notices use the secondary scale", () => {
   const messages: Message[] = [
     { key: "user", role: "user", text: "Question" },
     { key: "reply", role: "assistant", text: "Answer", closed: true },
@@ -80,7 +84,7 @@ test("messages, input and pending action buttons use body text while notices sta
     composer: createElement(ChatInputToolbar, { onSend: () => {}, attachments: false }),
     children: createElement(ChatMessages, { messages, announce: false, onDismissAction: () => {} }),
   })));
-  for (const selector of ["textarea", '[data-chat="actions"] [data-slot="card"]', '[data-chat="actions"] button']) {
+  for (const selector of ["textarea", '[data-chat="actions"] [data-action="open"]', '[data-chat="actions"] button']) {
     assert.ok(container.querySelector(selector)?.classList.contains("qsl:text-body"), selector);
   }
   assert.ok(container.querySelector('[data-message="system"]')?.classList.contains("qsl:text-small"));

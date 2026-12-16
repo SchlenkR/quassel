@@ -57,7 +57,6 @@ function AgentScene() {
             </>}
           />
         }
-        horizontalPadding={16}
       >
         <ChatMessages
           codeBlockOptions={{ showCopyButton: true }}
@@ -83,7 +82,7 @@ function DetailScene() {
     <>
       {modes.map(({ mode, caption }) => (
         <Frame caption={caption} className="showcase-frame--short" key={mode} small>
-          <ChatMessages detailMode={mode} horizontalPadding={16} messages={steps} texts={texts} />
+          <ChatMessages detailMode={mode} messages={steps} texts={texts} />
         </Frame>
       ))}
     </>
@@ -94,11 +93,11 @@ function ActionScene() {
   const [messages, dispatch] = useReducer(applyEvent, actions);
   return (
     <Frame className="showcase-frame--tall" small>
-      <ChatPanel className="showcase-panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} texts={texts} />} horizontalPadding={16}>
+      <ChatPanel className="showcase-panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} texts={texts} />}>
         <ChatMessages
           messages={messages}
           onDismissAction={(actionId) => dispatch({ kind: "action-resolved", actionId, status: "dismissed", result: null })}
-          renderAction={(action, text) => action.owner === "choice"
+          renderAction={(action, text) => action.owner === "choice" && !action.status
             ? <ChoiceCard action={action} onChoose={(option) => dispatch({ kind: "action-resolved", actionId: action.actionId, status: "approved", result: option })} text={text} />
             : undefined}
           texts={texts}
@@ -111,7 +110,7 @@ function ActionScene() {
 function PartyScene() {
   return (
     <Frame small>
-      <ChatMessages bubbleOptions={{ variant: "bubbles" }} horizontalPadding={16} messages={party} texts={texts} />
+      <ChatMessages bubbleOptions={{ variant: "bubbles" }} messages={party} texts={texts} />
     </Frame>
   );
 }
@@ -126,7 +125,7 @@ function ThemeScene() {
     <>
       {themes.map(({ className, caption }) => (
         <Frame caption={caption} className={`showcase-frame--short ${className}`} key={caption} small>
-          <ChatMessages detailMode="chips" horizontalPadding={16} messages={steps} texts={texts} />
+          <ChatMessages detailMode="chips" messages={steps} texts={texts} />
           <div className="showcase-composer">
             <ChatInputToolbar onSend={() => undefined} rows={1} texts={texts} />
           </div>
@@ -139,7 +138,7 @@ function ThemeScene() {
 function TokenChat() {
   return (
     <>
-      <ChatMessages detailMode="chips" horizontalPadding={16} messages={tokens} showTimestamps texts={texts} timestampOptions={{ timeZone: "UTC", locale: "en" }} />
+      <ChatMessages detailMode="chips" messages={tokens} showTimestamps texts={texts} timestampOptions={{ timeZone: "UTC", locale: "en" }} />
       <div className="showcase-composer">
         <ChatInputToolbar onSend={() => undefined} rows={1} texts={texts} />
       </div>

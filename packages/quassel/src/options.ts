@@ -4,12 +4,22 @@ import type { Message } from "./types";
 export interface ChatAppearance {
   messageGap?: CSSProperties["marginTop"];
   denseMessageGap?: CSSProperties["marginTop"];
+  resultGap?: CSSProperties["marginTop"];
+  turnGap?: CSSProperties["marginTop"];
+  answerPartGap?: CSSProperties["rowGap"];
   toolGroupGap?: CSSProperties["rowGap"];
   toolRowPadding?: CSSProperties["paddingBlock"];
 }
 
 export interface TimestampOptions {
-  position?: "aside" | "above";
+  position?: "above" | "aside";
+  /** Above only. The aside column always stays at the start. */
+  align?: "start" | "end" | "message";
+  gap?: number | string;
+  indent?: number | string;
+  show?: "all" | "turns";
+  /** Minimum pause between consecutive dated entries in milliseconds, default 5 minutes. */
+  pauseAfter?: number;
   format?: "time" | "date-time" | "relative";
   locale?: string;
   timeZone?: string;
@@ -77,9 +87,17 @@ export interface ChatMicrophone {
 
 const cssLength = (value: string | number | undefined) => typeof value === "number" ? `${value}px` : value;
 
+export const timestampStyle = (options?: TimestampOptions): CSSProperties => ({
+  "--qsl-timestamp-gap": cssLength(options?.gap),
+  "--qsl-timestamp-indent": cssLength(options?.indent),
+} as CSSProperties);
+
 export const appearanceStyle = (appearance?: ChatAppearance): CSSProperties => ({
   "--qsl-chat-message-gap": cssLength(appearance?.messageGap),
   "--qsl-chat-dense-message-gap": cssLength(appearance?.denseMessageGap),
+  "--qsl-chat-result-gap": cssLength(appearance?.resultGap),
+  "--qsl-chat-turn-gap": cssLength(appearance?.turnGap),
+  "--qsl-chat-answer-part-gap": cssLength(appearance?.answerPartGap),
   "--qsl-tool-group-gap": cssLength(appearance?.toolGroupGap),
   "--qsl-tool-row-padding": cssLength(appearance?.toolRowPadding),
 } as CSSProperties);

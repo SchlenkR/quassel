@@ -51,7 +51,6 @@ export function ToolDemo({ detailMode, summaries }: { detailMode: DetailMode; su
       renderTurnSummary={summaries ? (turn) => turn.steps.length === 0 ? null : <WorkSummary turn={turn} /> : undefined}
       running
       toolElapsedThreshold={false}
-      working={false}
     />
   );
 }

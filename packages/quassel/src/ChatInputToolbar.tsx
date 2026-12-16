@@ -300,7 +300,7 @@ export function ChatInputToolbar({
       return;
     }
     const style = getComputedStyle(element);
-    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.5;
+    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize) * 1.4;
     const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
     const maximum = lineHeight * Math.max(inputMaxRows, inputRows) + padding;
     element.style.height = "auto";
@@ -432,9 +432,9 @@ export function ChatInputToolbar({
               )}
               <div className="qsl:flex qsl:flex-col qsl:gap-1 qsl:p-2 qsl:pr-8 qsl:[overflow-wrap:anywhere]">
                 <span className="qsl:font-medium" title={entry.file.name}>{entry.file.name}</span>
-                <small>{formatAttachmentSize(entry.file.size)}</small>
-                {entry.status === "reading" && <small role="status">{allTexts.attachmentPreparing}</small>}
-                {entry.status === "error" && <small role="alert">{entry.error}</small>}
+                <small className="qsl:text-muted-foreground">{formatAttachmentSize(entry.file.size)}</small>
+                {entry.status === "reading" && <small className="qsl:text-muted-foreground" role="status">{allTexts.attachmentPreparing}</small>}
+                {entry.status === "error" && <small className="qsl:text-destructive" role="alert">{entry.error}</small>}
               </div>
               <Button
                 aria-label={fillText(allTexts.removeAttachment, { name: entry.file.name })}

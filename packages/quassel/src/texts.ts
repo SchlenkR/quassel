@@ -8,6 +8,7 @@ export interface ChatTexts {
   toolChip: string;
   stepGroupOne: string;
   stepGroupMany: string;
+  stepError?: string;
   stepGroupErrorOne?: string;
   stepGroupErrorMany?: string;
   stepGroupCollapse: string;
@@ -47,6 +48,9 @@ export interface ChatTexts {
   retryMessage: string;
   copyCode: string;
   copied: string;
+  systemWarning?: string;
+  systemError?: string;
+  actionApproved?: string;
   pendingAction: string;
   dismissAction: string;
   actionDismissed: string;
@@ -97,6 +101,7 @@ export const englishTexts: Required<ChatTexts> = {
   toolChip: "Tool",
   stepGroupOne: "1 step",
   stepGroupMany: "{count} steps",
+  stepError: "Error",
   stepGroupErrorOne: "1 error",
   stepGroupErrorMany: "{count} errors",
   stepGroupCollapse: "Collapse",
@@ -136,6 +141,9 @@ export const englishTexts: Required<ChatTexts> = {
   retryMessage: "Request answer again",
   copyCode: "Copy code",
   copied: "Copied",
+  systemWarning: "Warning",
+  systemError: "Error",
+  actionApproved: "approved",
   pendingAction: "waiting for input",
   dismissAction: "Dismiss",
   actionDismissed: "dismissed",
@@ -182,6 +190,7 @@ export const germanTexts: Required<ChatTexts> = {
   toolChip: "Werkzeug",
   stepGroupOne: "1 Schritt",
   stepGroupMany: "{count} Schritte",
+  stepError: "Fehler",
   stepGroupErrorOne: "1 Fehler",
   stepGroupErrorMany: "{count} Fehler",
   stepGroupCollapse: "Einklappen",
@@ -221,6 +230,9 @@ export const germanTexts: Required<ChatTexts> = {
   retryMessage: "Antwort erneut anfordern",
   copyCode: "Code kopieren",
   copied: "Kopiert",
+  systemWarning: "Warnung",
+  systemError: "Fehler",
+  actionApproved: "genehmigt",
   pendingAction: "wartet auf Eingabe",
   dismissAction: "Verwerfen",
   actionDismissed: "verworfen",

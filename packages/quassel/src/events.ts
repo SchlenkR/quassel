@@ -95,6 +95,8 @@ export interface PendingAction {
 export interface Message {
   key: string;
   role: Role;
+  /** System messages default to neutral. */
+  tone?: "neutral" | "warning" | "error";
   /** Sender identifier for display; independent of role and bubble label. */
   sender?: string;
   text: string;
@@ -142,7 +144,7 @@ export type ChatEvent =
   | { kind: "tool-result"; id: string; result: string; isError?: boolean }
   | { kind: "action"; actionId: string; owner: string | null; text: string; payload: unknown; at?: string }
   | { kind: "action-resolved"; actionId: string; status: "approved" | "dismissed"; result: unknown }
-  | { kind: "system"; text: string; at?: string }
+  | { kind: "system"; text: string; tone?: Message["tone"]; at?: string }
   | { kind: "status"; running: boolean; startup?: ChatStartupStatus }
   | { kind: "turn-done" }
   | { kind: "plugin"; pluginId: string; type: string; payload?: unknown; at?: string; journal?: ChatJournalCursor };
@@ -237,7 +239,7 @@ export function applyEvent(messages: Message[], event: ChatEvent): Message[] {
           : message,
       );
     case "system":
-      return [...closeOpen(messages), { key: newKey(), role: "system", text: event.text, closed: true, at: event.at }];
+      return [...closeOpen(messages), { key: newKey(), role: "system", text: event.text, tone: event.tone, closed: true, at: event.at }];
     case "turn-done":
       return closeOpen(messages);
     default:

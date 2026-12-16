@@ -31,7 +31,7 @@ type Options = Omit<Parameters<typeof ChatMessages>[0], "messages">;
 const render = (messages: Message[], options: Options = {}) =>
   act(() => root.render(createElement(ChatMessages, { messages, detailMode: "grouped", announce: false, working: false, ...options })));
 const order = () => [...(container.querySelector("[data-quassel-transcript] > div")?.children ?? [])]
-  .map((block) => block.querySelector("[data-summary]")?.getAttribute("data-summary") ?? block.textContent?.match(/\[(\w+)\]/)?.[1] ?? block.getAttribute("data-step"));
+  .map((block) => block.querySelector("[data-summary]")?.getAttribute("data-summary") ?? block.textContent?.match(/\[(\w+)\]/)?.[1] ?? block.querySelector("[data-step]")?.getAttribute("data-step"));
 
 const summary = (turn: ChatTurn) => createElement("div", { "data-summary": `${turn.prompt?.key}:${turn.steps.map((step) => step.key).join(",")}${turn.running ? ":running" : ""}` });
 

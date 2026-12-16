@@ -8,12 +8,10 @@ import type { Message } from "./types";
 import { copyChatHtml, copyChatText, useChatAction } from "./useChatAction";
 
 const actionClasses = cn(
-  "qsl:mt-0.5 qsl:flex qsl:h-5 qsl:items-center qsl:gap-0.5 qsl:text-muted-foreground qsl:opacity-0 qsl:transition-opacity",
+  "qsl:[@media(hover:none)]:mt-0.5 qsl:flex qsl:h-5 qsl:items-center qsl:gap-0.5 qsl:text-muted-foreground qsl:opacity-0 qsl:transition-opacity",
   "qsl:pointer-events-none qsl:group-hover/message:pointer-events-auto qsl:focus-within:pointer-events-auto",
-  "qsl:[@media(hover:none)]:pointer-events-auto",
+  "qsl:[@media(hover:none)]:pointer-events-auto qsl:group-hover/message:opacity-100 qsl:focus-within:opacity-100",
 );
-const visibleClasses = "qsl:group-hover/message:opacity-100 qsl:focus-within:opacity-100 qsl:[@media(hover:none)]:opacity-100";
-const lightClasses = "qsl:group-hover/message:opacity-70 qsl:focus-within:opacity-70 qsl:[@media(hover:none)]:opacity-70";
 
 export function MessageActions({ message, options, texts, contentRef, side = message.role === "user" ? "end" : "start" }: {
   message: Message;
@@ -37,7 +35,7 @@ export function MessageActions({ message, options, texts, contentRef, side = mes
     ...options?.custom?.(message) ?? [],
   ];
   return <>
-    {actions.length > 0 && <div className={cn(actionClasses, message.role === "user" ? visibleClasses : lightClasses, side === "end" && "qsl:justify-end")} data-chat="message-actions">
+    {actions.length > 0 && <div className={cn(actionClasses, message.role === "user" ? "qsl:[@media(hover:none)]:opacity-100" : "qsl:[@media(hover:none)]:opacity-70", side === "end" && "qsl:justify-end")} data-chat="message-actions">
       {actions.map((item) => {
         const copied = ["copy", "copy-formatted"].includes(item.id) && lastAction === item.id && action.status === "done";
         const label = copied ? texts.copied : item.label;

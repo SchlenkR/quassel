@@ -99,13 +99,28 @@ test("the collapsed group header shows the elapsed time of its running step, hid
   tick(12_000);
   const header = container.querySelector("[data-step=group] button[aria-expanded=false]");
   assert.ok(header);
-  assert.match(header.textContent ?? "", /^2 stepsbash running \.\.\.12 s$/);
+  assert.equal(header.textContent, "2 steps, bash ... 12 s");
   const elapsed = header.querySelector("[data-step=elapsed]");
   assert.equal(elapsed?.getAttribute("aria-hidden"), "true");
   assert.equal(header.querySelectorAll("[aria-live]").length, 0);
 
   render([open(), done("read", "read")], { detailMode: "grouped" });
-  assert.match(container.querySelector("[data-step=group] button")?.textContent ?? "", /^2 stepsbash running \.\.\.12 s$/);
+  assert.equal(container.querySelector("[data-step=group] button")?.textContent, "2 steps, bash ... 12 s");
+});
+
+test("the open group keeps one stable elapsed time at the end of its active row", () => {
+  render([open()], { detailMode: "grouped" });
+  tick(4_000);
+  act(() => container.querySelector<HTMLButtonElement>("[data-step=group] > button")!.click());
+  assert.deepEqual(shown(), ["4 s"]);
+  const elapsed = container.querySelector("[data-step=line] [data-step=elapsed]")!;
+  assert.equal(elapsed.getAttribute("aria-hidden"), "true");
+  for (const name of ["qsl:ml-auto", "qsl:flex-none", "qsl:tabular-nums"]) {
+    assert.ok(elapsed.classList.contains(name), name);
+  }
+  assert.ok(elapsed.parentElement!.classList.contains("qsl:text-wave"));
+  tick(1_000);
+  assert.deepEqual(shown(), ["5 s"]);
 });
 
 test("chips carry the elapsed time, icons do not", () => {
@@ -119,5 +134,5 @@ test("chips carry the elapsed time, icons do not", () => {
 test("with groupsExpandable false the group header has no toggle and still names the running step", () => {
   render([done("read", "read"), open()], { detailMode: "grouped", groupsExpandable: false });
   assert.equal(container.querySelector("[data-step=group] button"), null);
-  assert.match(container.querySelector("[data-step=group]")?.textContent ?? "", /^2 stepsbash running \.\.\./);
+  assert.equal(container.querySelector("[data-step=group]")?.textContent, "2 steps, bash ...");
 });

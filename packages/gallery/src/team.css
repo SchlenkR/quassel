@@ -24,7 +24,6 @@
 
 .team-muted {
     color: var(--qsl-muted-foreground);
-    font-size: 0.85em;
 }
 
 .team-draft {
@@ -63,7 +62,6 @@
     border-radius: 999px;
     background: color-mix(in srgb, var(--qsl-primary) 15%, transparent);
     color: var(--qsl-primary);
-    font-size: 0.85em;
     font-weight: 500;
 }
 

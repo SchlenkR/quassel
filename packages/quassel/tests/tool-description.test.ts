@@ -37,7 +37,7 @@ const toolText = () => [...container.querySelectorAll("[data-kind=tool]")].map((
 test("every step view shows the described label and icon and keeps the defaults for undescribed tools", () => {
   const views: [DetailMode, string[]][] = [
     ["chips", ["Read the order", "Send the mail", "unknown_tool"]],
-    ["compact", ["Read the order", "Send the mail", 'unknown_tool {"id":1}']],
+    ["compact", ["Read the order", "Send the mail Error", 'unknown_tool {"id":1}']],
     ["full", ['Read the order{\n  "id": 1\n}ok', 'Send the mail{\n  "id": 1\n}bounced', 'unknown_tool {"id":1}{\n  "id": 1\n}ok']],
   ];
   for (const [detailMode, labels] of views) {
@@ -51,7 +51,7 @@ test("every step view shows the described label and icon and keeps the defaults 
   render(messages, { detailMode: "grouped", describeTool });
   act(() => container.querySelector<HTMLButtonElement>("[data-step=group] > button")?.click());
   assert.deepEqual(icons(), ["order", "mail", "wrench"]);
-  assert.deepEqual(toolText(), ["Read the order", "Send the mail", 'unknown_tool {"id":1}']);
+  assert.deepEqual(toolText(), ["Read the order", "Send the mail Error", 'unknown_tool {"id":1}']);
 });
 
 test("a failed described tool keeps the error color on the host icon", () => {
@@ -64,7 +64,7 @@ test("a failed described tool keeps the error color on the host icon", () => {
 test("the running step in the group header and in the current mode uses the described label", () => {
   const running = [question, tool("t1", "read_order")];
   render(running, { detailMode: "grouped", describeTool, running: true, working: createElement("span") });
-  assert.match(container.querySelector("[data-step=group]")?.textContent ?? "", /Read the order running/);
+  assert.equal(container.querySelector("[data-step=group]")?.textContent, "1 step, Read the order ...");
   render(running, { detailMode: "current", describeTool, running: true, working: createElement("span"), stepsExpandable: false });
   assert.equal(container.querySelector("[data-step=chip]")?.textContent, "Read the order");
 });

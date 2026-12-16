@@ -70,7 +70,7 @@ type ChatEvent =
   | { kind: "tool-result"; id: string; result: string; isError?: boolean }
   | { kind: "action"; actionId: string; owner: string | null; text: string; payload: unknown; at?: string }
   | { kind: "action-resolved"; actionId: string; status: "approved" | "dismissed"; result: unknown }
-  | { kind: "system"; text: string; at?: string }                 // errors, cancellation and the like
+  | { kind: "system"; text: string; tone?: "neutral" | "warning" | "error"; at?: string }
   | { kind: "status"; running: boolean; startup?: ChatStartupStatus }  // transient
   | { kind: "turn-done" }                                          // closes the open block
   | { kind: "plugin"; pluginId: string; type: string; payload?: unknown; at?: string; journal?: ChatJournalCursor };
@@ -83,6 +83,8 @@ interface ChatTextCursor { conversationId: string; sequence: number; offset: num
 - Consecutive `text` deltas with the same `cursor.conversationId` and `cursor.sequence` merge
   into the open answer block, `thinking` deltas into the open thinking block; every other event
   (except `user`) closes it. `offset` counts the non-whitespace characters in the turn.
+- `applyEvent` passes the optional system event `tone` through to `Message.tone`.
+  The producer chooses the level. Message text never determines it.
 - `at` on the `tool` event is the start time of the call; `ChatMessages` computes the elapsed
   time of running tools from it. Without `at` quassel shows no elapsed time.
 - `status`, `replay-end` and `plugin` do not change the transcript; the host reads
@@ -150,8 +152,8 @@ dock appears, grows or disappears. It is filled by `ChatMessages` (see actions);
   className?: string;
   nodeRef?: Ref<HTMLDivElement>;
   maxWidth?: CSSProperties["maxWidth"];            // content width for transcript and composer
-  horizontalPadding?: CSSProperties["paddingInline"]; // default 24px
-  appearance?: ChatAppearance;          // messageGap, denseMessageGap, toolGroupGap, toolRowPadding
+  horizontalPadding?: CSSProperties["paddingInline"]; // 12px, 8px below 360px
+  appearance?: ChatAppearance;
   scrollOnSend?: boolean;               // default false; true jumps to the end after a successful send
 }
 ```
@@ -165,7 +167,7 @@ dock appears, grows or disappears. It is filled by `ChatMessages` (see actions);
   detailMode?: DetailMode;              // default "current"
   transcriptMode?: TranscriptMode;      // "all" (default) or "latest"
   running?: boolean;                    // working indicator, aria-busy
-  working?: ReactNode;                  // custom working indicator instead of WorkingScenes
+  working?: ReactNode;                  // custom indicator shown whenever running
   stepsExpandable?: boolean;            // default true: clicking a step opens the detail popover
   groupsExpandable?: boolean;           // default true: in grouped mode the header expands to the steps
   texts?: Partial<ChatTexts>;
@@ -173,18 +175,19 @@ dock appears, grows or disappears. It is filled by `ChatMessages` (see actions);
   renderTool?: (tool: ToolInfo) => ReactNode | undefined;          // custom rendering per tool
   describeTool?: (tool: ToolInfo) => ToolDescription | undefined;  // label and icon of a tool in every step view
   renderTurnSummary?: (turn: ChatTurn) => ReactNode | undefined;   // grouped: host summary per turn instead of the step groups
+  renderSystemIcon?: (message: Message) => ReactNode | undefined; // neutral system messages only
   renderAction?: (action: PendingAction, text: string) => ReactNode | undefined; // custom action card
   onDismissAction?: (actionId: string) => void;                    // dismiss on the default card
   onLinkClick?: (href: string, label: string) => boolean;          // true = handled
   emptyState?: ReactNode;
   className?: string;                   // on the outer frame
   scrollerClassName?: string;           // on the scroll container (data-quassel-transcript)
-  showTimestamps?: boolean;
+  showTimestamps?: boolean;             // default false
   announce?: false | ((announcement: ChatAnnouncement) => string | undefined);
   scrollerRef?: (element: HTMLDivElement | null) => void;
   maxWidth?; horizontalPadding?; appearance?;
   jumpToEndThreshold?: number;          // default 120px; tolerance for following and the jump button
-  timestampOptions?: TimestampOptions;  // position "aside" | "above", format, locale, timeZone, showDaySeparators, dayLabel
+  timestampOptions?: TimestampOptions;
   codeBlockOptions?: CodeBlockOptions;  // wrap, maxHeight, showCopyButton, renderers
   bubbleOptions?: BubbleOptions;        // userBackgroundFullWidth, variant, maxWidth, sides, showSender, senderLabel
   messageActions?: MessageActionsOptions; // copy, copyFormatted, edit, retry, custom
@@ -234,21 +237,42 @@ pass the same options through `MarkdownCodeBlocks` and set `streaming` on `Markd
 } }} />
 ```
 
-With `showTimestamps`, `timestampOptions.position` chooses `"aside"` (the default, a left
-column) or `"above"` (a line above each block). The `time` column beside a message is at least
-five digits wide and never wraps; longer formats widen it. Timestamps use the UI font at the
-same small size as tool text: 85% of the base, with line height 1.4.
+With `showTimestamps`, the transcript shows the first valid `Message.at` of each turn, the
+first time on a new day and the first time after a pause of at least five minutes between
+consecutive dated entries. Even a hidden time resets the pause timer. Entries without a valid
+time are skipped when measuring pauses.
+A user message starts a turn. A transcript can also start without a prompt, and a system
+message following an answer or action starts an automatic turn. Other times stay in the
+DOM as `time` elements and appear on hover or focus within the block without extra tab stops.
+Missing or invalid times reserve no space. Multi-party messages keep their own header time.
 
-Assistant texts that follow each other without a visible step between them read as one answer:
-one timestamp, one actions row below the last part, and copy takes all parts joined by a blank
-line. The parts sit in `data-chat="answer-part"` inside the answer, `--qsl-chat-answer-part-gap`
-(default `0.75em`) sets the space between them. A visible step, a user message or a day separator
-starts a new answer.
+Configure these defaults through `timestampOptions`.
 
-`bubbleOptions.userBackgroundFullWidth` defaults to `true`: a user message has a background
-across the available message row. Only the background expands; the content keeps its normal
-width, `bubbleOptions.maxWidth`, alignment and sender label. `false` restores a background
-around the content. `variant: "plain"` and contributions made plain through `owner` stay plain.
+- `show` defaults to `"turns"`. Set `pauseAfter` in milliseconds (default `300000`).
+  Use `show: "all"` for one visible time per block, including grouped steps and answers.
+- `position: "above"` places the time above the block. `align` can be `"end"` (default),
+  `"start"` or `"message"` for the message side. With `position: "aside"` the column
+  always stays at the start and ignores `align`.
+- `gap` sets the vertical distance to the block or the horizontal distance in the side
+  column. `indent` moves the time in from its edge. Numbers are pixels and strings are CSS
+  lengths. Explicit options override `--qsl-timestamp-gap` (4px) and `--qsl-timestamp-indent` (0px).
+- `format` accepts `"time"`, `"date-time"` or `"relative"`. `locale` and `timeZone` control
+  formatting. Day changes use the same time zone. `showDaySeparators` adds a centered date
+  between two lines even when times are off. The divider uses the turn gap before it (16px)
+  and the message gap after it (8px). Use `dayLabel(date)` to customize the label.
+
+For the previous side column use `{ position: "aside", show: "all", gap: 8 }`.
+For the previous placement above messages use `{ align: "message", show: "all" }`.
+
+Assistant texts that follow each other without a visible step between them read as one answer
+with one actions row below the last part. Copy takes all parts joined by a blank line.
+The parts sit in `data-chat="answer-part"` inside the answer. `--qsl-chat-answer-part-gap`
+(default `8px`) sets the space between them. A visible step, a user message, a day separator
+or a new timestamp after a pause in `"turns"` mode starts a new answer.
+
+`bubbleOptions.userBackgroundFullWidth` defaults to `false` so the background fits the
+content. Set it to `true` for a background across the available message row. The content
+keeps its normal width, `bubbleOptions.maxWidth`, alignment and sender label. `variant: "plain"` and contributions made plain through `owner` stay plain.
 Assistant bubbles and custom bubble colors retain their existing behavior. A full background
 uses `data-chat="bubble-background"`, its content `data-chat="bubble-content"`; the message
 row carries `data-background-width="full"` or `"content"` when rendered as a bubble.
@@ -279,6 +303,22 @@ steps as icons; `chips` = icon plus short text with wrapping; `grouped` = consec
 behind a header line ("12 steps"), from 11 steps on collapsible at the bottom too; `compact` =
 single line; `full` = with arguments and result. `stepState(message)` returns
 `running | thinking | done | error`, chips carry it as `data-state`.
+
+Group headers start at the answer edge with a 12px step icon. The count and optional error
+count precede the active step label and duration. The arrow follows the text and turns down
+when expanded. With `groupsExpandable={false}` the arrow disappears. Expanded rows follow
+a vertical guide under the icon. Headers and rows are at least 24px high.
+
+While `running`, the active step has a moving highlight on its label. In an open group the
+highlight moves to the step row. In `icons` mode only the active icon pulses. A streaming
+answer has a narrow caret. With neither visible, a status row shows `texts.working` ("Working ...") with the same highlight.
+Reduced motion and forced colors keep the indicators static. Set `--qsl-wave-base`,
+`--qsl-wave-highlight` and `--qsl-wave-duration` (default `1.4s`) to adjust the wave.
+
+A custom `working` node still appears whenever `running` is true, including during steps and
+streaming. Pass `working={<WorkingScenes />}` for the animated scenes or `working={false}`
+to suppress the status row. Host renderers for visible tools and turn summaries own the
+activity display inside their content.
 
 #### Tool labels and icons
 
@@ -351,31 +391,59 @@ calls: "3 steps, 1 error" or "3 Schritte, 1 Fehler". Errors are part of the tota
 with collapsed, expanded or non-expandable groups. `stepGroupErrorOne` and `stepGroupErrorMany`
 override the singular and plural labels; both are optional for existing `ChatTexts` objects.
 
-Elapsed time: While `running` holds and a tool step has no result yet, it shows its elapsed time
-since `Message.at` after "running ..." once `toolElapsedThreshold` (default 3 s) has passed:
-under a minute through `texts.toolElapsedSeconds` ("12 s"), then "1:40" and from an hour on
-"1:02:03". This applies to single-line and full steps, to chips (not `icons`) and to the header
-line of `grouped`, which names the running step of the group along with its elapsed time. The
-element carries `data-step="elapsed"`. All running displays share one tick, which runs only
-while one of them is mounted; only the display itself re-renders, and only when its second
-changes. Server rendering shows no elapsed time.
+Single-line steps reserve up to 60% of the label for a filename of at most 48 characters.
+URLs and labels with spaces in the last path segment truncate at the end. The full label is available on
+hover and in the detail popover. A failed row ends with `texts.stepError` (default "Error").
 
-Actions (`role: "action"`): without `renderAction`, or when it returns `undefined`, quassel shows
-the `PendingActionCard` with the text, "waiting for input" and - with `onDismissAction` - dismiss;
-resolved actions show their result (approved with a check mark, dismissed with a neutral cross
-and `actionDismissed`). `renderAction` receives the action including `owner` and `payload` and
-renders a custom card (model: `packages/gallery/src/ChoiceCard.tsx`).
+The active step shows its elapsed time since `Message.at` once `toolElapsedThreshold`
+(default 3 s) has passed. Below one minute the format comes from `texts.toolElapsedSeconds`
+("12 s"), then the display switches to "1:40" and from an hour on "1:02:03". The time appears
+on single-line and full steps, text chips and collapsed group headers. The element carries
+`data-step="elapsed"` and is hidden from screen readers. A shared timer runs while a display
+is mounted. Only the time display re-renders when its second changes. Server rendering
+shows no elapsed time.
 
-Where an action appears is decided by its state: while it is open (`action.status` is missing),
-`ChatMessages` in a `ChatPanel` with `composer` renders it in the dock above the composer, in
-chronological order, and not at all at its place in the transcript - like a question in a
-terminal agent. As soon as it is approved or dismissed, it stands as a record at its place in
-the transcript, and the dock is empty again. Without a dock (`ChatMessages` alone or `ChatPanel`
-without `composer`) open actions stand in the transcript too. The rendering is the same in both
-cases (`renderAction`, otherwise the default card); in the dock the cards inherit font size and
-`appearance` of the transcript, but no timestamp column. When an action moves from the dock into
-the transcript, its card is mounted anew: the card's own state is lost in the process, and so is
-the focus.
+#### System messages
+
+System messages start at the answer edge with a 12px icon. The text supports Markdown and
+attachments. Set `tone` on either the event or the message.
+
+| Tone | Icon | Text and icon color |
+|---|---|---|
+| `"neutral"` (default) | circular arrows | `--qsl-muted-foreground` |
+| `"warning"` | warning triangle | `--qsl-warning` |
+| `"error"` | circle with an exclamation mark | `--qsl-destructive` |
+
+`renderSystemIcon(message)` only runs for neutral messages. Return an icon to replace the
+default, `undefined` to keep it or `null` to omit the icon and the gap. The neutral icon is
+decorative. Screen readers get `texts.systemWarning` ("Warning") or `texts.systemError`
+("Error") on the other icons. These labels do not trigger a live announcement.
+
+```ts
+const started = applyEvent(messages, { kind: "system", text: "Scheduled export started.", at });
+const failed = applyEvent(started, { kind: "system", tone: "error", text: "The template is missing." });
+```
+
+#### Actions
+
+With `role: "action"`, `renderAction(action, text)` can supply a form based on the action's
+`owner` and `payload`. Returning `undefined` selects `PendingActionCard`, the default.
+See `packages/gallery/src/ChoiceCard.tsx` for a host example.
+
+The generic action has no outer frame or shadow. An open action shows the question above
+`texts.pendingAction` and an outlined button when `onDismissAction(actionId)` is available.
+The host sends an `action-resolved` event to finish the action. The question then appears
+in muted text with the outcome on the next line.
+
+- Approved actions show a check mark and the result. Without a result the fallback is
+  `texts.actionApproved` ("approved"), also available as `approvedLabel` on `PendingActionCard`.
+- Dismissed actions show a cross and the reason supplied as a string result or as
+  `result.reason`. Without a textual reason the fallback is `texts.actionDismissed` ("dismissed").
+
+With a composer, the panel docks open actions above it in chronological order. They inherit
+the transcript's font size and spacing and have no timestamp column. Without a composer
+they appear inline. Resolved actions return to their original place in the transcript.
+Moving an action out of the dock remounts it, so local component state and focus are lost.
 
 #### Multi-party chats
 
@@ -654,7 +722,8 @@ for the whole page or on a wrapper for one chat.
 | `--qsl-inline-code-edge` | inline code outline | unset: transparent |
 | `--qsl-code-background` | Markdown code block surface | unset: `--qsl-secondary` |
 | `--qsl-code-border` | Markdown code block border | unset: `--qsl-border` |
-| `--qsl-blockquote-background` | blockquote tint | unset: 6% `--qsl-primary`, 94% transparent |
+| `--qsl-heading-accent` | Markdown h2 text | `--qsl-primary` |
+| `--qsl-blockquote-background` | blockquote background | transparent |
 | `--qsl-destructive` | errors, stop | `#a94360` / `#ffa2b0` |
 | `--qsl-success` | check marks | `#3b705f` / `#8dceae` |
 | `--qsl-warning` | warning badges, highlighted messages | `#8a5a0b` / `#f0c36a` |
@@ -688,17 +757,39 @@ for the whole page or on a wrapper for one chat.
 | `--qsl-pill-aura-z-index` | portal stacking order | `1000` |
 | `--qsl-bubble-radius` | speech bubble of own messages | not set: `10px 10px 4px 10px` (`material` tone: `9px`) |
 | `--qsl-font-size` | text size of the quassel root, see [Text size](#text-size) | `13px`; `1em` follows the host |
-| `--qsl-tool-group-gap` | gap between rows in an expanded group | `1px` |
-| `--qsl-tool-row-padding` | vertical padding inside tool/thinking rows and group headers | `1px` |
 | `--qsl-font`, `--qsl-mono` | fonts | system font, `ui-monospace` |
 | `--qsl-color-scheme` | `color-scheme` of the quassel elements | `light` / `dark` |
 
-Spacing uses `--qsl-spacing` (0.235rem, compact unit) and the chat dimensions
-`--qsl-chat-message-gap` (10px), `--qsl-chat-dense-message-gap` (3px),
-`--qsl-chat-content-max-width` and `--qsl-chat-horizontal-padding` (24px). These four are also set
-by `appearance`, `maxWidth` and `horizontalPadding`. `appearance` additionally accepts
-`toolGroupGap` and `toolRowPadding` (CSS lengths; numbers are pixels). Typography is controlled
-only by `--qsl-font`, `--qsl-mono` and `--qsl-font-size`.
+### Transcript spacing and activity
+
+The chat shares a left edge for answers, steps, notices, actions and turn summaries.
+`ChatPanel` and `ChatMessages` accept the same `appearance` fields. Set them on the panel
+to include the composer and dock. Explicit options override inherited variables. Numbers
+are pixels and strings are CSS lengths.
+
+| CSS variable | Option or use | Default |
+|---|---|---|
+| `--qsl-chat-message-gap` | `appearance.messageGap` between blocks and after day dividers | 8px |
+| `--qsl-chat-dense-message-gap` | `appearance.denseMessageGap` between step blocks | 4px |
+| `--qsl-chat-result-gap` | `appearance.resultGap` from steps or a turn summary to the answer | 4px |
+| `--qsl-chat-turn-gap` | `appearance.turnGap` before a new user prompt or day divider | 16px |
+| `--qsl-chat-answer-part-gap` | `appearance.answerPartGap` within one answer | 8px |
+| `--qsl-tool-group-gap` | `appearance.toolGroupGap` within an expanded group | 4px |
+| `--qsl-tool-row-padding` | `appearance.toolRowPadding` inside a step row | 1px |
+| `--qsl-chat-content-max-width` | `maxWidth` | none |
+| `--qsl-chat-horizontal-padding` | `horizontalPadding` | 12px, 8px below 360px of chat width |
+| `--qsl-timestamp-gap` | `timestampOptions.gap` | 4px |
+| `--qsl-timestamp-indent` | `timestampOptions.indent` | 0px |
+| `--qsl-line-height` | shared line height | 1.4 |
+| `--qsl-small-scale` | secondary text relative to the base | 1 |
+| `--qsl-wave-base` | running text | 90% `--qsl-muted-foreground`, 10% `--qsl-background` |
+| `--qsl-wave-highlight` | moving highlight | 35% `--qsl-foreground`, 65% `CanvasText` |
+| `--qsl-wave-duration` | time per pass | 1.4s |
+
+The first block has no preceding gap. A visible time belongs to its block, so the block gap
+comes before the time and only `timestampOptions.gap` separates it from the content.
+The narrower inset recovers 8px of reading width in small side panels. Explicit padding
+applies at all widths. Other controls use the compact `--qsl-spacing` unit (0.235rem).
 
 Every variable takes effect from the element it is set on, the radii too: "not set" means
 quassel defines them nowhere itself and computes with the default at the place of use. A wrapper
@@ -723,9 +814,8 @@ Examples: `packages/gallery/src/themes.css`.
 
 ### Text size
 
-The typography inputs are exactly `--qsl-font` (UI family), `--qsl-mono` (monospace family) and
-`--qsl-font-size` (base size). quassel defaults to 13px. Set one size on a wrapper; every size
-inside follows it. Any CSS length works, and `1em` inherits the surrounding font size:
+Use `--qsl-font` for the UI font, `--qsl-mono` for monospace and `--qsl-font-size` for
+the base size (default 13px). Any CSS length works. Set `1em` to inherit the surrounding font size.
 
 ```css
 .my-chat {
@@ -733,21 +823,21 @@ inside follows it. Any CSS length works, and `1em` inherits the surrounding font
 }
 ```
 
-The scale is fixed; individual sizes and line heights have no public overrides:
+Set `--qsl-line-height` for the shared line height and `--qsl-small-scale` for secondary text.
+The defaults are shown below.
 
 | Content | Size relative to base | Line height |
 |---|---|---|
-| Messages, card/inline/toolbar/pill composer, pending action and question cards, options, text buttons | 1 | 1.5 |
-| Step rows, group headers, timestamps, chips, tool arguments/results, labels, badges, notices, table meta text | 0.85 | 1.4 |
-| Markdown h1 | 1.3 | 1.25 |
-| Markdown h2 | 1.15 | 1.3 |
-| Markdown h3 | 1.05 | 1.35 |
-| Markdown h4-h6 | 1 | 1.4 |
+| Messages, composer, action cards, options, text buttons | 1 | 1.4 |
+| Steps, timestamps, chips, tool arguments and results, labels, badges, notices | 1 | 1.4 |
+| Markdown h1 | 1.65 | 1.35 |
+| Markdown h2 | 1.35 | 1.35 |
+| Markdown h3 | 1.15 | 1.35 |
+| Markdown h4-h6 and table cells | 1 | 1.35 |
 | Inline monospace and Markdown code blocks | 0.9 of surrounding text | inherited |
 
-Markdown tables use body text; their `<small>` content uses the small size. Code inside a code
-block inherits the block's size, so the 0.9 factor applies only once. Tool rows use the UI font;
-arguments and results use the monospace font at the small size.
+Code inside a code block inherits the block's size, so the 0.9 factor applies only once.
+Tool rows use the UI font. Arguments and results use the monospace font at the secondary size.
 
 `--qsl-base` is internal: a registered `<length>` property (`@property`, initial value `13px`).
 The outer quassel root resolves the selected size into an absolute length, which descendants
@@ -766,9 +856,15 @@ import "@schlenkr/quassel/chat.css";
 </div>
 ```
 
-Headings, emphasis, lists, code, links, blockquotes and tables share one set of rules in documents
-and answers. Their colors come from the theme variables, including the three Markdown background
-variables in the table above. No host Markdown stylesheet is needed.
+Set `--qsl-heading-accent: currentColor` for neutral second-level headings.
+Headings in colored bubbles inherit the text color. Only an explicit Markdown divider draws
+a horizontal rule. Paragraphs are 8px apart at the default size. Lists following a paragraph
+start 4px below it. These distances scale with the base size.
+
+Tables use the available width and scroll horizontally within their own block if needed.
+Markdown column alignment takes precedence. Columns with only numeric body cells align
+to the right, including their headings. During streaming, automatic alignment waits for the
+table to finish so that partial numbers do not move the column back and forth.
 
 A tool detail popover renders in `document.body` (or `portalContainer`), outside the chat.
 quassel passes it the absolute base of the chat that opened it. A custom `PopoverContent` must
@@ -778,6 +874,26 @@ apply the `style` prop it receives to its popup for the same effect. Spacing rem
 `@property` registrations are ignored inside shadow trees. A host that mounts quassel in a
 shadow root includes `@schlenkr/quassel/chat.css` in the document as well, so the absolute base
 registration is available there too.
+
+#### Upgrading from 0.13
+
+The new defaults apply as soon as the package and stylesheet are updated together.
+
+- Restore smaller secondary text with `--qsl-small-scale: 0.85`. The shared line height is
+  now 1.4. Set `--qsl-line-height: 1.5` for a looser rhythm across both sizes.
+- Use `horizontalPadding={24}` for the old inset and
+  `appearance={{ messageGap: 10, denseMessageGap: 3, answerPartGap: "0.75em" }}`
+  for the previous general, step and answer part gaps.
+- Enable `showTimestamps` and pass `timestampOptions={{ position: "aside", show: "all", gap: 8 }}`
+  for a time beside every block. Use `{ align: "message", show: "all" }` for the previous
+  above layout. Missing times no longer reserve a column.
+- The active step, streaming text or waiting line now signals work. Import `WorkingScenes`
+  and pass `working={<WorkingScenes />}` to bring back the animated scenes throughout a run.
+- The red system edge has been removed. Set `tone: "error"` on failures, including replayed
+  messages. Untagged messages appear neutral. The generic action no longer uses the `Card`
+  slot. Use `renderAction` for a custom frame.
+- Headings, tables and quotes use the new Markdown styles. Set `--qsl-heading-accent: currentColor`
+  for neutral H2 text and `--qsl-blockquote-background` for a quote tint.
 
 #### Migration to 0.6
 
@@ -922,10 +1038,13 @@ pnpm test       # package tests (node:test, happy-dom, fake timers)
 pnpm build      # build stylesheet and gallery
 ```
 
-The gallery shows read only, tool labels with host icons and turn summaries, input card with a fake agent (alternating text, thinking and
-multiple tool calls of 3.5 seconds each, including steering), actions, themes and slots. The
-README images come from `packages/gallery/showcase.html`: scenes via
-`?scene=agent|details|questions|party|team|themes` (`questions` shows the actions: the resolved one
+In Activity, expand groups to inspect steps and errors, compare all three system tones and
+switch between a running step and the waiting line. Layout includes day dividers and controls
+for timestamp position, side, spacing and frequency. Markdown shows a report with narrow and
+wide tables. Actions includes approved and dismissed examples and an interactive dock.
+Other demos cover read-only chats, tool labels and summaries, input with a simulated agent,
+team chats, themes and slots. The README images come from `packages/gallery/showcase.html`: scenes via
+`?scene=agent|details|questions|party|team|themes` (`questions` shows the actions: resolved actions
 in the transcript, two open ones in the dock above the composer; `actions` works too; in `agent`
 `run_tests` has been running for 1:40), dark with `&theme=dark`. `?scene=host` shows a host with
 its own base next to the default: 15px body text, custom radii and speech bubble through

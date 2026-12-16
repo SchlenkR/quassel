@@ -29,7 +29,7 @@ const messages: Message[] = [
 ];
 type Options = Omit<Parameters<typeof ChatMessages>[0], "messages">;
 const render = (options: Options) => act(() => root.render(createElement(ChatMessages, {
-  messages, announce: false, showTimestamps: true, timestampOptions: { position: "above" }, ...options,
+  messages, announce: false, showTimestamps: true, timestampOptions: { position: "above", show: "all" }, ...options,
 })));
 
 test("consecutive answer texts read as one answer with one time and one actions row, and steps between them keep them apart", () => {

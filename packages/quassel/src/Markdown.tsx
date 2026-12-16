@@ -33,11 +33,41 @@ export function MarkdownCodeBlocks({ children, options, texts }: { children: Rea
 type MarkdownNode = {
   type: string;
   lang?: string;
+  align?: ("left" | "center" | "right" | null)[];
   value?: string;
   position?: NonNullable<ExtraProps["node"]>["position"];
   children?: MarkdownNode[];
   data?: { hProperties?: Record<string, unknown> };
 };
+
+function cellText(node: MarkdownNode): string {
+  return node.value ?? node.children?.map(cellText).join("") ?? "";
+}
+
+const currency = /^([+\-\u2212]?)\s*(?:\p{Sc}|EUR|USD|GBP|CHF|CAD|AUD|JPY|CNY)|(?:\p{Sc}|EUR|USD|GBP|CHF|CAD|AUD|JPY|CNY)$/u;
+const amount = /^[+\-\u2212]?\s*(?:\d+|\d{1,3}([.,'\s\u2019])\d{3}(?:\1\d{3})*)(?:[.,]\d+)?$/;
+
+function numericCell(cell?: MarkdownNode): boolean {
+  if (!cell) return false;
+  const text = cellText(cell).trim().replace(currency, "$1").replace(/%$/, "");
+  return amount.test(text.trim());
+}
+
+function alignTables() {
+  return function visit(node: MarkdownNode) {
+    if (node.type !== "table") {
+      node.children?.forEach(visit);
+      return;
+    }
+    const rows = node.children?.slice(1);
+    if (!rows?.length) return;
+    node.align = node.align?.map((align, index) =>
+      align ?? (rows.every((row) => numericCell(row.children?.[index])) ? "right" : null));
+  };
+}
+
+const defaultPlugins = Object.values(defaultRemarkPlugins);
+const tablePlugins = [...defaultPlugins, alignTables];
 
 function fencedNodes(node: MarkdownNode): MarkdownNode[] {
   return node.type === "code" && node.lang ? [node] : node.children?.flatMap(fencedNodes) ?? [];
@@ -62,18 +92,24 @@ function annotateFences(this: { parse: (text: string) => MarkdownNode }, origina
   };
 }
 
-function useFencePlugins(text: string, source?: string, last = true, plugins?: BlockProps["remarkPlugins"]) {
+function useMarkdownPlugins(text: string, source: string | undefined, last: boolean, inferColumns: boolean) {
   return useMemo((): BlockProps["remarkPlugins"] => {
+    const plugins = inferColumns && text.includes("|") ? tablePlugins : defaultPlugins;
     if (source === undefined) return plugins;
-    return [...(plugins ?? Object.values(defaultRemarkPlugins)), [annotateFences, source === text ? undefined : source, last]];
-  }, [text, source, last, plugins]);
+    return [...plugins, [annotateFences, source === text ? undefined : source, last]];
+  }, [text, source, last, inferColumns]);
 }
 
 const MarkdownSource = createContext<{ blocks?: readonly string[]; live: boolean }>({ live: false });
 
 function MarkdownBlock(props: BlockProps) {
-  const { blocks } = useContext(MarkdownSource);
-  const plugins = useFencePlugins(props.content, blocks?.[props.index], props.index + 1 === blocks?.length, props.remarkPlugins);
+  const { blocks, live } = useContext(MarkdownSource);
+  const { options } = useContext(CodeBlockContext);
+  const source = blocks?.[props.index];
+  const last = props.index + 1 === blocks?.length;
+  // Wait for the end of the table before inferring column alignment.
+  const complete = !live || !last || /\n[ \t]*\r?\n$/.test(source ?? "");
+  const plugins = useMarkdownPlugins(props.content, options?.renderers ? source : undefined, last, complete);
   return <Block {...props} remarkPlugins={plugins} />;
 }
 
@@ -101,7 +137,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
     className={cn(scrollbar, "qsl:overflow-auto qsl:overscroll-x-contain", options?.maxHeight !== undefined && "qsl:overscroll-y-contain")}
     style={{ maxHeight: options?.maxHeight, whiteSpace: options?.wrap ? "pre-wrap" : undefined, overflowWrap: options?.wrap ? "anywhere" : undefined }}>{children}</pre>;
   if (!options?.showCopyButton) return block;
-  return <div className="qsl:relative">
+  return <div className="qsl:relative" data-quassel-code="">
     {block}
     <Button aria-label={label} className="qsl:absolute qsl:top-1 qsl:right-1 qsl:bg-secondary" disabled={action.status === "pending"} size="icon-sm" title={label} variant="ghost"
       onClick={() => { void action.invoke(() => copyChatText(code.current?.textContent ?? "", texts.clipboardUnavailable), texts.actionFailed); }}>
@@ -170,17 +206,16 @@ const components: Components = {
   code: ({ children, className }) => (
     <code className={className}>{children}</code>
   ),
-  // Without max-content the table shrinks to the container and stacks letters.
   table: ({ children }) => (
-    <div className={cn(scrollbar, scrollCover, "qsl:overflow-x-auto qsl:overscroll-x-contain")} data-quassel-table="">
-      <table className="qsl:w-max qsl:min-w-full qsl:border-collapse">{children}</table>
+    <div className={cn(scrollbar, scrollCover, "qsl:max-w-full qsl:overflow-x-auto qsl:overscroll-x-contain")} data-quassel-table="">
+      <table className="qsl:w-full qsl:border-collapse">{children}</table>
     </div>
   ),
   thead: ({ children }) => <thead>{children}</thead>,
   tbody: ({ children }) => <tbody>{children}</tbody>,
   tr: ({ children }) => <tr>{children}</tr>,
-  th: ({ children }) => <th>{children}</th>,
-  td: ({ children }) => <td>{children}</td>,
+  th: ({ children, style }) => <th style={style}>{children}</th>,
+  td: ({ children, style }) => <td style={style}>{children}</td>,
 };
 
 function transformUrl(url: string, allowUrl?: (url: string) => boolean, resolveUrl?: (url: string) => string) {
@@ -197,26 +232,29 @@ export function Markdown({ text, streaming = false }: { text: string; streaming?
 export function MessageMarkdown({ message, running, multiParty = false }: { message: Message; running: boolean; multiParty?: boolean }) {
   const open = message.role === "assistant" && !message.closed;
   return <MarkdownContent text={multiParty ? mentionMarkdown(message.text, message.mentions) : message.text}
-    source={message.text} streaming={!multiParty && open} live={running && open} />;
+    source={message.text} streaming={!multiParty && open} live={running && open} caret={running && open} />;
 }
 
-function MarkdownContent({ text, source, streaming, live }: { text: string; source: string; streaming: boolean; live: boolean }) {
+function MarkdownContent({ text, source, streaming, live, caret }: { text: string; source: string; streaming: boolean; live: boolean; caret?: boolean }) {
   const { options } = useContext(CodeBlockContext);
   const custom = options?.renderers !== undefined;
-  const blocks = useMemo(() => streaming && custom ? parseMarkdownIntoBlocks(source) : undefined, [streaming, custom, source]);
-  const staticPlugins = useFencePlugins(text, !streaming && custom ? source : undefined);
+  const split = streaming && (custom || (live && source.includes("|")));
+  const blocks = useMemo(() => split ? parseMarkdownIntoBlocks(source) : undefined, [split, source]);
+  const parseBlocks = useCallback((value: string) => value === source && blocks ? blocks : parseMarkdownIntoBlocks(value), [blocks, source]);
+  const staticPlugins = useMarkdownPlugins(text, !streaming && custom ? source : undefined, true, !streaming && !live);
   const allowUrl = useAllowUrl();
   const resolveUrl = useResolveUrl();
   const urlTransform = useCallback((url: string) => transformUrl(url, allowUrl, resolveUrl), [allowUrl, resolveUrl]);
   return (
-    <div data-quassel="" data-quassel-markdown="">
+    <div data-quassel="" data-quassel-markdown="" data-streaming={caret || undefined}>
     <MarkdownSource.Provider value={{ blocks, live }}><Streamdown
       key={custom ? "custom" : "default"}
-      BlockComponent={custom ? MarkdownBlock : undefined}
+      BlockComponent={MarkdownBlock}
       remarkPlugins={staticPlugins}
       prefix="qsl"
       mode={streaming ? "streaming" : "static"}
-      isAnimating={streaming}
+      isAnimating={streaming || live}
+      parseMarkdownIntoBlocksFn={parseBlocks}
       parseIncompleteMarkdown={streaming}
       components={components}
       controls={false}

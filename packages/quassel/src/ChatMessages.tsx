@@ -9,12 +9,11 @@ import { Markdown, MarkdownCodeBlocks, MarkdownLinks, MarkdownMentions, markdown
 import { authorOf, Divider, PartyMessage, type PartyHooks } from "./PartyMessage";
 import { StepPopover, stepPopoverOrigin, type StepPopoverOrigin } from "./StepPopover";
 import { PendingActionCard } from "./PendingActionCard";
-import { WorkingScenes } from "./WorkingScenes";
 import { attachmentDownloadUrl, formatAttachmentSize } from "./attachments";
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, LayersIcon } from "lucide-react";
-import { appearanceStyle, type ChatAppearance, type TimestampOptions, type CodeBlockOptions, type BubbleOptions, type MessageActionsOptions, type ToolDescription } from "./options";
+import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CircleAlertIcon, LayersIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
+import { appearanceStyle, timestampStyle, type ChatAppearance, type TimestampOptions, type CodeBlockOptions, type BubbleOptions, type MessageActionsOptions, type ToolDescription } from "./options";
 import { StepIcon } from "./StepIcon";
-import { messageDate, timestampDay, timestampLabel } from "./timestamps";
+import { createTimeline, messageDate, type Timestamp } from "./timestamps";
 import { formatElapsed, useElapsed } from "./elapsed";
 import { MessageActions } from "./MessageActions";
 import { ChatSendContext } from "./ChatSendContext";
@@ -22,15 +21,31 @@ import { ChatActionDock } from "./ChatActionDock";
 import { announce as announceText } from "./announce";
 import { useQuasselComponents, useQuasselPortalContainer } from "./QuasselProvider";
 
-const stepClasses = "qsl:mt-[var(--qsl-chat-message-gap,10px)]";
-const denseStepClasses = "qsl:mt-[var(--qsl-chat-dense-message-gap,3px)]";
+type BlockKind = "user" | "step" | "answer" | "system" | "action" | "working" | "day" | "divider" | "party" | "continuation" | "before";
 
-const traceClasses = "qsl:flex qsl:w-full qsl:gap-2 qsl:py-[var(--qsl-tool-row-padding,1px)] qsl:pl-6 qsl:text-left qsl:text-small qsl:text-muted-foreground";
-const traceButtonClasses = "qsl:cursor-pointer qsl:rounded-md qsl:pr-2 qsl:transition-colors qsl:hover:bg-secondary qsl:hover:text-foreground qsl:focus-visible:bg-secondary qsl:focus-visible:text-foreground qsl:focus-visible:outline-none";
+function blockSpacing(previous: BlockKind | undefined, current: BlockKind) {
+  if (!previous || current === "continuation") return;
+  if (current === "day" || (current === "user" && previous !== "day" && previous !== "divider" && previous !== "before")) return "qsl:mt-[var(--qsl-chat-turn-gap,16px)]";
+  if (previous === "step" && current === "step") return "qsl:mt-[var(--qsl-chat-dense-message-gap,4px)]";
+  if (previous === "step" && current === "answer") return "qsl:mt-[var(--qsl-chat-result-gap,4px)]";
+  return "qsl:mt-[var(--qsl-chat-message-gap,8px)]";
+}
+
+const timeClasses = "qsl:flex-none qsl:text-small qsl:tabular-nums qsl:text-muted-foreground";
+
+type EntryTimes = ReadonlyMap<Message, Timestamp>;
+
+function EntryTime({ time }: { time?: Timestamp }) {
+  if (!time?.reveal) return null;
+  return <time className={timeClasses} data-timestamp="reveal" dateTime={time.date.toISOString()}>{time.label}</time>;
+}
+
+const traceClasses = "qsl:flex qsl:min-h-[24px] qsl:w-full qsl:gap-[8px] qsl:py-[var(--qsl-tool-row-padding,1px)] qsl:text-left qsl:text-small qsl:tabular-nums qsl:text-muted-foreground";
+const traceButtonClasses = "qsl:-ml-[4px] qsl:w-[calc(100%_+_4px)] qsl:cursor-pointer qsl:pl-[4px] qsl:rounded-md qsl:pr-2 qsl:transition-colors qsl:hover:bg-secondary qsl:hover:text-foreground qsl:focus-visible:bg-secondary qsl:focus-visible:text-foreground qsl:focus-visible:outline-none";
 const traceIconClasses = "qsl:mt-0.5 qsl:flex-none qsl:opacity-60";
 const traceErrorIconClasses = "qsl:mt-0.5 qsl:flex-none qsl:text-destructive qsl:opacity-100";
 const traceLineClasses = "qsl:min-w-0 qsl:self-baseline qsl:[overflow-wrap:anywhere]";
-const traceRunningClasses = "qsl:ml-1.5 qsl:opacity-60";
+const groupGap = "qsl:mt-[var(--qsl-tool-group-gap,4px)]";
 // Single-line rows center icon and text; the multi-line detail keeps them on the first line.
 const rowIconClasses = cn(traceIconClasses, "qsl:mt-0");
 const rowErrorIconClasses = cn(traceErrorIconClasses, "qsl:mt-0");
@@ -38,7 +53,7 @@ const rowLineClasses = cn(traceLineClasses, "qsl:self-auto");
 
 const chipClasses = cn(
   "qsl:inline-flex qsl:max-w-[220px] qsl:items-center qsl:gap-[5px] qsl:rounded-full qsl:border qsl:border-border-soft qsl:px-2.5 qsl:py-0.5",
-  "qsl:text-small qsl:text-muted-foreground qsl:transition-colors",
+  "qsl:text-small qsl:tabular-nums qsl:text-muted-foreground qsl:transition-colors",
   "qsl:data-[state=running]:border-[color-mix(in_srgb,var(--qsl-primary)_40%,var(--qsl-border-soft))]",
   "qsl:data-[state=thinking]:border-[color-mix(in_srgb,var(--qsl-primary)_40%,var(--qsl-border-soft))]",
   "qsl:data-[state=error]:border-[color-mix(in_srgb,var(--qsl-destructive)_45%,var(--qsl-border-soft))]",
@@ -56,6 +71,24 @@ const bubbleBodyClasses = "qsl:relative qsl:max-w-[86%] qsl:px-[var(--qsl-bubble
 
 function isStep(message?: Message): boolean {
   return !!message && (message.role === "thinking" || message.role === "tool");
+}
+
+function currentActivity(messages: readonly Message[]): Message | undefined {
+  // Steering leaves the output open, and parallel tools can finish out of order.
+  for (let index = messages.length - 1; index >= 0; index--) {
+    const message = messages[index];
+    if (message.role === "user") continue;
+    if (isStep(message)) {
+      const state = stepState(message);
+      if (state === "running" || state === "thinking") return message;
+      if (message.role === "tool") continue;
+    }
+    return message.role === "assistant" && !message.closed && message.text.trim() ? message : undefined;
+  }
+}
+
+function isEmpty(content: ReactNode) {
+  return content == null || typeof content === "boolean" || content === "";
 }
 
 function isOpenAction(message: Message): message is Message & { action: PendingAction } {
@@ -90,6 +123,7 @@ export function ChatMessages({
   renderTool,
   describeTool,
   renderTurnSummary,
+  renderSystemIcon,
   renderAction,
   onDismissAction,
   onLinkClick,
@@ -145,6 +179,8 @@ export function ChatMessages({
   describeTool?: DescribeTool;
   /** grouped: one host rendering per turn in place of its steps, in front of the turn's newest answer; undefined = one default group, null = nothing. */
   renderTurnSummary?: (turn: ChatTurn) => ReactNode | undefined;
+  /** Neutral system icon. Return undefined for the default or null for no icon. */
+  renderSystemIcon?: (message: Message) => ReactNode | undefined;
   /** Rendering of a pending action by its owner; undefined = generic card. */
   renderAction?: (action: PendingAction, text: string) => ReactNode | undefined;
   onDismissAction?: (actionId: string) => void;
@@ -154,7 +190,7 @@ export function ChatMessages({
   className?: string;
   /** Host classes for the scroll container (data-quassel-transcript). */
   scrollerClassName?: string;
-  /** true = subtle HH:MM column to the left of each block (Message.at). */
+  /** Show times from Message.at at turn starts, after pauses and on a new day. */
   showTimestamps?: boolean;
   /** Screen reader announcement of finished answers and new actions; false = the host announces itself. */
   announce?: false | ((announcement: ChatAnnouncement) => string | undefined);
@@ -168,7 +204,7 @@ export function ChatMessages({
   codeBlockOptions?: CodeBlockOptions;
   bubbleOptions?: BubbleOptions;
   messageActions?: MessageActionsOptions;
-  /** Milliseconds before a running tool call shows its elapsed time (from Message.at) while running; false = never. */
+  /** Milliseconds before the active step shows its elapsed time from Message.at. */
   toolElapsedThreshold?: number | false;
   /** multi-party = user and assistant messages as rows with avatar, name, time, reactions and thread summary. */
   layout?: "assistant" | "multi-party";
@@ -328,48 +364,60 @@ export function ChatMessages({
     return () => observer.disconnect();
   });
 
+  const active = running ? currentActivity(messages) : undefined;
   const visible = useMemo(
-    () => {
-      // Your own inputs after the running step do not end it; any other message does.
-      const lastNonUser = selected.reduce((last, message, index) => message.role === "user" ? last : index, -1);
-      return selected.filter((message, index) => {
-        if (dock !== undefined && isOpenAction(message)) {
-          return false;
-        }
-        if (detailMode === "current" && isStep(message)) {
-          return running && index === lastNonUser
-            && (message.role === "thinking" ? !message.closed : stepState(message) === "running");
-        }
-        if ((message.role === "thinking" || message.role === "assistant") && message.text.trim() === "" && !message.attachments?.length && !message.cards?.length) {
-          return false;
-        }
-        if (message.role === "thinking" || message.role === "tool") {
-          return detailMode !== "off";
-        }
-        return true;
-      });
-    },
-    [selected, detailMode, running, dock],
+    () => selected.filter((message) => {
+      if (dock !== undefined && isOpenAction(message)) {
+        return false;
+      }
+      if (detailMode === "current" && isStep(message)) {
+        return message === active;
+      }
+      if ((message.role === "thinking" || message.role === "assistant" || (!multiParty && message.role === "user"))
+        && !message.text.trim() && !message.attachments?.length && !(multiParty && message.cards?.length)) {
+        return false;
+      }
+      return detailMode !== "off" || !isStep(message);
+    }),
+    [selected, detailMode, active, dock, multiParty],
   );
   const openActions = dock ? messages.filter(isOpenAction) : [];
 
-  const withTime = (content: ReactNode, key: string, at: string | undefined, dense = false, side: "start" | "end" = "start"): ReactNode =>
-    showTimestamps
-      ? (
-        <div className={cn("qsl:flex", timestampOptions?.position === "above" ? "qsl:flex-col qsl:items-stretch qsl:gap-1" : "qsl:items-baseline qsl:gap-2", dense ? denseStepClasses : stepClasses)}
-          data-chat="timestamped" data-timestamp-position={timestampOptions?.position ?? "aside"} key={`time-${key}`}>
-          <time dateTime={messageDate(at)?.toISOString()} className={cn("qsl:flex-none qsl:text-small qsl:tabular-nums qsl:text-muted-foreground qsl:opacity-85",
-            timestampOptions?.position === "above" ? (side === "end" ? "qsl:self-end" : "qsl:self-start") : timestampOptions?.format && timestampOptions.format !== "time" ? "qsl:w-[clamp(60px,20%,120px)]" : "qsl:min-w-[5ch] qsl:whitespace-nowrap")}>
-            {messageDate(at) ? timestampLabel(messageDate(at)!, timestampOptions, now) : ""}
+  let showWaiting = !active || !visible.includes(active);
+  const blocks: ReactNode[] = [];
+  let previous: BlockKind | undefined;
+  const nextTime = createTimeline(showTimestamps, timestampOptions, now);
+  const position = timestampOptions?.position ?? "above";
+  const align = timestampOptions?.align ?? "end";
+  const pushBlock = (kind: BlockKind, key: string, content: ReactNode, time?: Timestamp, side: "start" | "end" = "start") => {
+    if (isEmpty(content)) return;
+    const spacing = blockSpacing(previous, kind);
+    previous = kind;
+    const aside = position === "aside";
+    const end = align === "end" || (align === "message" && side === "end");
+    blocks.push(
+      <div className={cn(spacing, time ? "qsl:relative qsl:flex qsl:gap-[var(--qsl-timestamp-gap,4px)]" : "qsl:flow-root",
+        time && (aside ? "qsl:items-baseline" : "qsl:flex-col qsl:items-stretch"))}
+        data-chat-block={kind} data-chat={time && !time.reveal ? "timestamped" : undefined}
+        data-timestamp-position={time && position} data-timestamp-align={time && (aside || !end ? "start" : "end")} key={key}>
+        {time && (
+          <time dateTime={time.date.toISOString()} data-timestamp={time.reveal ? "reveal" : "visible"}
+            className={cn(timeClasses,
+              aside || !end ? "qsl:ms-[var(--qsl-timestamp-indent,0px)]" : "qsl:me-[var(--qsl-timestamp-indent,0px)]",
+              !aside && (end ? "qsl:self-end" : "qsl:self-start"),
+              aside && (timestampOptions?.format && timestampOptions.format !== "time" ? "qsl:w-[clamp(60px,20%,120px)]" : "qsl:min-w-[5ch] qsl:whitespace-nowrap"))}>
+            {time.label}
           </time>
-          <div className="qsl:min-w-0 qsl:flex-1 qsl:[&>*:first-child]:mt-0">{content}</div>
-        </div>
-      )
-      : content;
+        )}
+        <div className="qsl:min-w-0 qsl:flex-1">{content}</div>
+      </div>,
+    );
+  };
+  pushBlock("before", "before", before);
 
   // In the chip modes consecutive steps move together into one wrapping line, in grouped mode into one expandable line.
   const chipMode = detailMode === "current" || detailMode === "chips" || detailMode === "icons";
-  const elapsedAfter = running && toolElapsedThreshold !== false ? toolElapsedThreshold : undefined;
+  const elapsedAfter = toolElapsedThreshold === false ? undefined : toolElapsedThreshold;
   const groupMode = detailMode === "grouped";
   const customRenderings = new Map(detailMode === "current" || !renderTool ? [] : visible.flatMap((message) => {
     const rendering = message.role === "tool" && message.tool ? renderTool(message.tool) : undefined;
@@ -397,55 +445,54 @@ export function ChatMessages({
   const summarized = new Set(turns.flatMap(({ turn }) => turn.steps));
   const summaryBefore = new Map(turns.flatMap(({ turn, before }) => before ? [[before, turn] as const] : []));
   const trailingTurn = turns.find(({ before }) => !before)?.turn;
-  const blocks: ReactNode[] = [];
-  let lastDay: string | undefined;
+  const times = new Map<Message, Timestamp>();
   let group: Message[] = [];
   let answers: Message[] = [];
   const isAnswerPart = (message: Message) => message.role === "assistant" && !message.tool && !message.bubble
     && (bubbleOptions?.variant !== "bubbles" || (owner != null && message.sender === owner))
     && (message.text.trim() !== "" || !!message.attachments?.length);
-  const pushBubble = (message: Message, parts: Message[], dense: boolean) => blocks.push(withTime(
+  const pushBubble = (message: Message, parts: Message[]) => pushBlock(
+    message.role === "thinking" || message.role === "tool" ? "step" : message.role === "assistant" ? "answer" : message.role,
+    `message-${parts[0].key}`,
     <Bubble
+      times={times}
       detailMode={detailMode}
-      dense={dense}
       elapsedAfter={elapsedAfter}
       expandable={stepsExpandable}
-      key={parts[0]?.key ?? message.key}
       message={message}
       parts={parts}
       plain={owner != null && message.sender === owner}
-      running={running}
+      active={active}
       texts={allTexts}
       toolArgumentsText={toolArgumentsText}
       describeTool={describeTool}
+      renderSystemIcon={renderSystemIcon}
       renderAction={renderAction}
       renderAttachment={renderAttachment}
       onDismissAction={onDismissAction}
       bubbleOptions={bubbleOptions}
       messageActions={messageActions}
     />,
-    parts[0]?.key ?? message.key,
-    parts[0]?.at ?? message.at,
-    dense,
+    times.get(parts[0]),
     messageSide(message, bubbleOptions),
-  ));
+  );
   const closeAnswers = () => {
     if (answers.length > 0) {
-      pushBubble(answers[answers.length - 1], answers, false);
+      pushBubble(answers[answers.length - 1], answers);
       answers = [];
     }
   };
   const closeSteps = () => {
     if (group.length > 0) {
-      const runningStep = running ? [...group].reverse().find((message) => ["running", "thinking"].includes(stepState(message))) : undefined;
-      blocks.push(withTime(
+      const runningStep = active && group.includes(active) ? active : undefined;
+      pushBlock("step", `message-${group[0].key}`,
         groupMode ? (
           <StepGroup
+            times={times}
             elapsedAfter={elapsedAfter}
             expandable={stepsExpandable}
             groupExpandable={groupsExpandable}
             runningStep={runningStep}
-            key={group[0].key}
             messages={group}
             texts={allTexts}
             toolArgumentsText={toolArgumentsText}
@@ -453,9 +500,10 @@ export function ChatMessages({
           />
         ) : (
           <StepRow
+            times={times}
+            runningStep={runningStep}
             elapsedAfter={elapsedAfter}
             expandable={stepsExpandable}
-            key={group[0].key}
             messages={group}
             withText={detailMode !== "icons"}
             texts={allTexts}
@@ -464,9 +512,8 @@ export function ChatMessages({
             toolLabel={detailMode === "current" && !stepsExpandable ? allTexts.currentTool : undefined}
           />
         ),
-        group[0].key,
-        group[0].at,
-      ));
+        times.get(group[0]),
+      );
       group = [];
     }
   };
@@ -474,40 +521,52 @@ export function ChatMessages({
     closeSteps();
     closeAnswers();
   };
+  let lastParty: Message | undefined;
+  const startEntry = (message: Message) => {
+    const afterReply = answers.length > 0 || (!group.length && (previous === "answer" || previous === "action"));
+    const startsTurn = message.role === "user" || (message.role === "system" && afterReply);
+    const { day, time } = nextTime(message.at, startsTurn);
+    if (day || (time && !time.reveal && timestampOptions?.show !== "all")) closeGroup();
+    if (day) {
+      pushBlock("day", `day-${message.key}`, <Divider kind="day" label={day.label} day={day.key} />);
+      lastParty = undefined;
+    }
+    if (time) times.set(message, time);
+    return time;
+  };
   const pushSummary = (turn: ChatTurn) => {
     closeGroup();
     const summary = renderTurnSummary?.(turn);
     if (summary === undefined) {
-      group = [...turn.steps];
+      for (const step of turn.steps) {
+        startEntry(step);
+        group.push(step);
+      }
       closeSteps();
-    } else if (summary !== null && summary !== false) {
+    } else if (isEmpty(summary)) {
+      if (active && turn.steps.includes(active)) showWaiting = true;
+    } else {
       const key = `turn-${turn.prompt?.key ?? "start"}`;
-      blocks.push(withTime(<div className={stepClasses} data-chat="turn-summary" key={key}>{summary}</div>, key, turn.steps[0]?.at));
+      const time = turn.steps.length ? startEntry(turn.steps[0]) : undefined;
+      pushBlock("step", key, <div data-chat="turn-summary">{summary}</div>, time);
     }
   };
-  let lastParty: Message | undefined;
-  visible.forEach((message, index) => {
+  visible.forEach((message) => {
     if (summarized.has(message)) return;
     const turn = summaryBefore.get(message);
     if (turn) {
       pushSummary(turn);
       lastParty = undefined;
     }
-    const date = timestampOptions?.showDaySeparators ? messageDate(message.at) : undefined;
-    if (date) {
-      const day = timestampDay(date, timestampOptions);
-      if (day.key !== lastDay) {
-        closeGroup();
-        blocks.push(multiParty
-          ? <Divider key={`day-${message.key}`} kind="day" label={day.label} />
-          : <div className={cn(stepClasses, "qsl:text-center qsl:text-small qsl:text-muted-foreground")} data-chat="day-separator" data-day={day.key} key={`day-${message.key}`}>{day.label}</div>);
-        lastDay = day.key;
-        lastParty = undefined;
-      }
+    const customRendering = customRenderings.get(message);
+    if (customRendering !== undefined && isEmpty(customRendering)) {
+      if (message === active) showWaiting = true;
+      return;
     }
+    const time = startEntry(message);
     if (message.key === unreadFromKey) {
       closeGroup();
-      blocks.push(<Divider key={`unread-${message.key}`} kind="unread" label={allTexts.unread ?? defaultTexts.unread!} />);
+      pushBlock("divider", `unread-${message.key}`, <Divider kind="unread" label={allTexts.unread ?? defaultTexts.unread!} />);
       lastParty = undefined;
     }
     if (multiParty && (message.role === "user" || message.role === "assistant") && !message.tool) {
@@ -516,17 +575,16 @@ export function ChatMessages({
       const grouped = groupWithin !== false && lastParty !== undefined && !inThreadView && !lastParty.thread?.count
         && authorOf(lastParty).id === authorOf(message).id
         && (messageDate(message.at)?.getTime() ?? 0) - (messageDate(lastParty.at)?.getTime() ?? Number.NEGATIVE_INFINITY) <= groupWithin;
-      blocks.push(
+      pushBlock(grouped ? "continuation" : "party", `message-${message.key}`,
         <PartyMessage
           attachments={<MessageAttachments message={message} renderAttachment={renderAttachment} texts={allTexts} />}
           grouped={grouped}
           highlighted={highlighted(message)}
           hooks={hooks}
           inThreadView={inThreadView}
-          key={message.key}
           message={message}
           messageActions={messageActions}
-          running={running}
+          running={message === active}
           texts={allTexts}
           timestampOptions={timestampOptions}
         />,
@@ -534,23 +592,16 @@ export function ChatMessages({
       lastParty = message;
       if (inThreadView) {
         const replies = visible.filter((other) => other.parentId === message.key).length;
-        blocks.push(<Divider key={`thread-${message.key}`} kind="thread"
+        pushBlock("divider", `thread-${message.key}`, <Divider kind="thread"
           label={replies === 1 ? allTexts.threadReplyOne ?? defaultTexts.threadReplyOne! : fillText(allTexts.threadReplyMany ?? defaultTexts.threadReplyMany!, { count: replies })} />);
         lastParty = undefined;
       }
       return;
     }
     lastParty = undefined;
-    const customRendering = customRenderings.get(message);
     if (customRendering !== undefined) {
       closeGroup();
-      blocks.push(withTime(
-        <div className={stepClasses} key={message.key}>
-          {customRendering}
-        </div>,
-        message.key,
-        message.at,
-      ));
+      pushBlock("step", `message-${message.key}`, customRendering, time);
       return;
     }
     if ((chipMode || groupMode) && isStep(message)) {
@@ -564,14 +615,23 @@ export function ChatMessages({
       return;
     }
     closeGroup();
-    pushBubble(message, [message], isStep(message) && isStep(visible[index - 1]));
+    pushBubble(message, [message]);
   });
   if (trailingTurn) pushSummary(trailingTurn);
   closeGroup();
 
+  if (running && (working != null || showWaiting)) {
+    pushBlock("working", "working", working ?? (
+      <div className="qsl:flex qsl:min-h-[24px] qsl:items-center qsl:text-small qsl:text-muted-foreground" data-chat="working" role="status">
+        <span className="qsl:text-wave">{allTexts.working}</span>
+      </div>
+    ));
+  }
+
   const transcript = (
     <div className={cn("qsl:@container/chat qsl:relative qsl:flex qsl:min-h-0 qsl:flex-1 qsl:flex-col", className)} data-quassel="" style={{
       ...appearanceStyle(appearance),
+      ...timestampStyle(timestampOptions),
       "--qsl-chat-content-max-width": typeof maxWidth === "number" ? `${maxWidth}px` : maxWidth,
       "--qsl-chat-horizontal-padding": typeof horizontalPadding === "number" ? `${horizontalPadding}px` : horizontalPadding,
     } as CSSProperties}>
@@ -580,8 +640,9 @@ export function ChatMessages({
         className={cn(
           "qsl:min-h-0 qsl:flex-1 qsl:cursor-default qsl:overflow-y-auto qsl:overscroll-contain qsl:text-body qsl:text-foreground",
           "qsl:[--qsl-fade-edge:calc(100%_-_var(--qsl-composer-height,0px))]",
-          "qsl:[-webkit-mask-image:linear-gradient(to_bottom,#000_calc(var(--qsl-fade-edge)_-_40px),transparent_calc(var(--qsl-fade-edge)_+_16px))]",
-          "qsl:[mask-image:linear-gradient(to_bottom,#000_calc(var(--qsl-fade-edge)_-_40px),transparent_calc(var(--qsl-fade-edge)_+_16px))]",
+          openActions.length > 0 && "qsl:[--qsl-fade-overlap:0px]",
+          "qsl:[-webkit-mask-image:linear-gradient(to_bottom,#000_calc(var(--qsl-fade-edge)_-_40px),transparent_calc(var(--qsl-fade-edge)_+_var(--qsl-fade-overlap,16px)))]",
+          "qsl:[mask-image:linear-gradient(to_bottom,#000_calc(var(--qsl-fade-edge)_-_40px),transparent_calc(var(--qsl-fade-edge)_+_var(--qsl-fade-overlap,16px)))]",
           "qsl:in-data-[tone=material]:p-0",
           scrollerClassName,
         )}
@@ -615,15 +676,12 @@ export function ChatMessages({
           <div
             aria-busy={running || undefined}
             className={cn(
-              "qsl:mx-auto qsl:w-[calc(100%_-_2_*_var(--qsl-chat-horizontal-padding,24px))] qsl:max-w-[var(--qsl-chat-content-max-width,none)] qsl:pt-2",
+              "qsl:chat-inset qsl:mx-auto qsl:w-[calc(100%_-_2_*_var(--qsl-chat-inset))] qsl:max-w-[var(--qsl-chat-content-max-width,none)] qsl:pt-2",
               "qsl:pb-[calc(var(--qsl-composer-height,0px)_+_max(3.25em,40px))]",
-              "qsl:in-data-[tone=material]:[&>*:first-child]:mt-0",
             )}
             ref={threadRef}
           >
-            {before}
             {blocks}
-            {running && (working ?? <WorkingScenes label={allTexts.working} />)}
           </div>
         )}
       </div>
@@ -639,7 +697,7 @@ export function ChatMessages({
         </div>
       )}
       {dock && openActions.length > 0 && createPortal(
-        <div className="qsl:flex qsl:flex-col qsl:gap-[var(--qsl-chat-dense-message-gap,3px)] qsl:text-body qsl:text-foreground" style={appearanceStyle(appearance)}>
+        <div className="qsl:flex qsl:flex-col qsl:gap-[var(--qsl-chat-message-gap,8px)] qsl:text-body qsl:text-foreground" style={appearanceStyle(appearance)}>
           {openActions.map((message) => (
             <div key={message.key}>
               <ActionContent action={message.action} onDismissAction={onDismissAction} renderAction={renderAction} text={message.text} texts={allTexts} />
@@ -656,7 +714,9 @@ export function ChatMessages({
 
 /** Consecutive steps as chips side by side; the line wraps when space runs out. */
 function StepRow({
+  times,
   messages,
+  runningStep,
   withText,
   expandable,
   elapsedAfter,
@@ -665,7 +725,9 @@ function StepRow({
   describeTool,
   toolLabel,
 }: {
+  times: EntryTimes;
   messages: Message[];
+  runningStep: Message | undefined;
   withText: boolean;
   expandable: boolean;
   elapsedAfter: number | undefined;
@@ -678,22 +740,27 @@ function StepRow({
   const open = expandable && detail && messages.find((message) => message.key === detail.key);
 
   return (
-    <div className={cn(stepClasses, "qsl:flex qsl:flex-wrap qsl:items-center qsl:gap-x-1.5 qsl:gap-y-1 qsl:pl-6")} data-step="row">
-      {messages.map((message) => {
+    <div className="qsl:flex qsl:flex-wrap qsl:items-center qsl:gap-x-1.5 qsl:gap-y-[var(--qsl-chat-dense-message-gap,4px)]" data-step="row">
+      {messages.map((message, index) => {
         const thinking = message.role === "thinking";
         const description = describeStep(message, describeTool);
         const state = stepState(message);
-        const running = state === "running" || state === "thinking";
+        const running = message === runningStep;
         const label = thinking ? texts.thinkingChip : description?.label ?? toolLabel ?? (message.tool?.name || message.text || texts.toolChip);
         const content = (
           <>
+            {index > 0 && <EntryTime time={times.get(message)} />}
             <StepIcon description={description} errorClassName="qsl:text-destructive" message={message} size={11} />
-            {withText && <span className="qsl:min-w-0 qsl:self-baseline qsl:overflow-hidden qsl:text-ellipsis qsl:whitespace-nowrap">{label}</span>}
-            {withText && <ToolElapsed after={elapsedAfter} className="qsl:flex-none qsl:self-baseline" message={message} texts={texts} />}
+            {withText && (
+              <span className={cn("qsl:flex qsl:min-w-0 qsl:items-baseline", running && "qsl:text-wave")}>
+                <span className="qsl:truncate">{label}</span>
+                {running && <ToolElapsed after={elapsedAfter} message={message} texts={texts} />}
+              </span>
+            )}
             {withText && <span className="qsl:inline-flex qsl:w-2.5 qsl:flex-none qsl:items-center qsl:justify-center qsl:text-success">{state === "done" && <CheckIcon size={10} />}</span>}
           </>
         );
-        const classes = cn(chipClasses, !withText && "qsl:p-1", running && "qsl:animate-fade-pulse qsl:motion-reduce:animate-none");
+        const classes = cn(chipClasses, !withText && "qsl:p-1", !withText && running && "qsl:animate-fade-pulse qsl:motion-reduce:animate-none qsl:forced-colors:animate-none");
         if (!expandable) {
           return (
             <span className={classes} data-kind={thinking ? "thinking" : "tool"} data-state={state} data-step="chip" key={message.key} title={label}>
@@ -733,6 +800,7 @@ function StepRow({
 
 /** Consecutive steps behind a header line; expanded, they stand below it as single-line rows. */
 function StepGroup({
+  times,
   messages,
   runningStep,
   elapsedAfter,
@@ -742,6 +810,7 @@ function StepGroup({
   toolArgumentsText,
   describeTool,
 }: {
+  times: EntryTimes;
   messages: Message[];
   /** The step the collapsed header names while the chat runs; undefined = nothing running. */
   runningStep: Message | undefined;
@@ -761,57 +830,65 @@ function StepGroup({
       header.current?.scrollIntoView({ block: "nearest" });
     }
   }, [open]);
-  const active = runningStep !== undefined;
+  const headerStep = groupExpandable && open ? undefined : runningStep;
   const errorCount = messages.filter((message) => message.tool?.isError).length;
   const errorLabel = errorCount === 1
     ? texts.stepGroupErrorOne ?? defaultTexts.stepGroupErrorOne
     : (texts.stepGroupErrorMany ?? defaultTexts.stepGroupErrorMany).replace("{count}", String(errorCount));
   const count = messages.length === 1 ? texts.stepGroupOne : texts.stepGroupMany.replace("{count}", String(messages.length));
-  const runningLabel = runningStep && (runningStep.role === "thinking"
+  const runningLabel = headerStep && (headerStep.role === "thinking"
     ? texts.thinkingChip
-    : describeStep(runningStep, describeTool)?.label ?? (runningStep.tool?.name || runningStep.text || texts.toolChip));
+    : describeStep(headerStep, describeTool)?.label ?? (headerStep.tool?.name || headerStep.text || texts.toolChip));
   const summary = (
     <>
       <LayersIcon className={errorCount > 0 ? rowErrorIconClasses : rowIconClasses} size={12} />
-      <span className={cn(rowLineClasses, "qsl:overflow-hidden qsl:text-ellipsis qsl:whitespace-nowrap")}>
-        {count}
-        {errorCount > 0 && <span className="qsl:text-destructive" data-step="errors">{`, ${errorLabel}`}</span>}
-        {runningLabel && <span className={traceRunningClasses}>{runningLabel} {texts.toolRunning}</span>}
-        {runningStep && <ToolElapsed after={elapsedAfter} message={runningStep} texts={texts} />}
+      <span className="qsl:flex qsl:min-w-0 qsl:items-baseline qsl:whitespace-nowrap">
+        <span className="qsl:flex-none">
+          {count}
+          {errorCount > 0 && <span className="qsl:text-destructive" data-step="errors">{`, ${errorLabel}`}</span>}
+        </span>
+        {headerStep && runningLabel && (
+          <span className="qsl:flex qsl:min-w-0 qsl:items-baseline qsl:text-wave">
+            <span className="qsl:flex-none qsl:whitespace-pre">{", "}</span>
+            <StepLabel label={runningLabel} />
+            <span className="qsl:flex-none qsl:whitespace-pre"> ...</span>
+            <ToolElapsed after={elapsedAfter} message={headerStep} texts={texts} />
+          </span>
+        )}
       </span>
     </>
   );
 
   if (!groupExpandable) {
     return (
-      <div className={stepClasses} data-step="group">
-        <div className={cn(traceClasses, "qsl:items-center qsl:pr-2 qsl:pl-1", active && "qsl:animate-fade-pulse qsl:motion-reduce:animate-none")}>{summary}</div>
+      <div data-step="group">
+        <div className={cn(traceClasses, "qsl:items-center qsl:pr-2")}>{summary}</div>
       </div>
     );
   }
 
   return (
-    <div className={stepClasses} data-step="group">
+    <div data-step="group">
       <button
         aria-expanded={open}
-        className={cn(traceClasses, traceButtonClasses, "qsl:items-center qsl:pl-1", active && "qsl:animate-fade-pulse qsl:motion-reduce:animate-none")}
+        className={cn(traceClasses, traceButtonClasses, "qsl:items-center")}
         onClick={() => setOpen((value) => !value)}
         ref={header}
         type="button"
       >
-        <ChevronRightIcon className={cn("qsl:flex-none qsl:opacity-60 qsl:transition-transform", open && "qsl:rotate-90")} size={12} />
         {summary}
+        <ChevronRightIcon className={cn("qsl:flex-none qsl:opacity-60 qsl:motion-safe:transition-transform qsl:forced-colors:transition-none", open && "qsl:rotate-90")} size={12} />
       </button>
       {open && (
-        <div className="qsl:mt-0.5 qsl:flex qsl:flex-col qsl:gap-[var(--qsl-tool-group-gap,1px)] qsl:pl-3">
-          {messages.map((message) => (
-            <TraceLine className="qsl:pl-3" describeTool={describeTool} elapsedAfter={elapsedAfter} expandable={expandable} key={message.key} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />
+        <div className={cn(groupGap, "qsl:ml-[6px] qsl:flex qsl:flex-col qsl:gap-[var(--qsl-tool-group-gap,4px)] qsl:border-l qsl:border-border-soft qsl:pl-[13px]")} data-step="children">
+          {messages.map((message, index) => (
+            <TraceLine time={index > 0 ? times.get(message) : undefined} active={message === runningStep} describeTool={describeTool} elapsedAfter={elapsedAfter} expandable={expandable} key={message.key} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />
           ))}
         </div>
       )}
       {open && messages.length >= collapseAtBottomFrom && (
         <button
-          className={cn(traceClasses, traceButtonClasses, "qsl:mt-0.5 qsl:items-center qsl:pl-1")}
+          className={cn(traceClasses, traceButtonClasses, groupGap, "qsl:items-center")}
           data-step="group-collapse"
           onClick={() => {
             collapsedFromBottom.current = true;
@@ -827,18 +904,34 @@ function StepGroup({
   );
 }
 
+function StepLabel({ label }: { label: string }) {
+  const filenameStart = Math.max(label.lastIndexOf("/"), label.lastIndexOf("\\")) + 1;
+  const filename = label.slice(filenameStart);
+  if (!filenameStart || !/^[\p{L}\p{N}_.+@-]{1,48}$/u.test(filename) || label.includes("://")) {
+    return <span className="qsl:truncate" title={label}>{label}</span>;
+  }
+  return (
+    <span className="qsl:flex qsl:min-w-0 qsl:whitespace-nowrap qsl:last:grow" title={label}>
+      <span className="qsl:truncate">{label.slice(0, filenameStart)}</span>
+      <span className="qsl:max-w-[60%] qsl:flex-none qsl:truncate" data-step="filename" dir="rtl"><bdi>{filename}</bdi></span>
+    </span>
+  );
+}
+
 /** One step as one line; when enabled, a click opens the details in the popover. */
 function TraceLine({
+  time,
   message,
-  className,
+  active,
   elapsedAfter,
   expandable,
   texts,
   toolArgumentsText,
   describeTool,
 }: {
+  time?: Timestamp;
   message: Message;
-  className: string;
+  active: boolean;
   elapsedAfter: number | undefined;
   expandable: boolean;
   texts: ChatTexts;
@@ -849,16 +942,18 @@ function TraceLine({
   const thinking = message.role === "thinking";
   const tool = message.tool;
   const description = describeStep(message, describeTool);
-  const classes = cn(traceClasses, "qsl:items-center", className);
-  const line = cn(rowLineClasses, thinking && "qsl:italic qsl:whitespace-pre-wrap", "qsl:overflow-hidden qsl:text-ellipsis qsl:whitespace-nowrap");
+  const classes = cn(traceClasses, "qsl:items-center");
+  const label = description?.label ?? (message.text || tool?.name || texts.toolChip);
   const content = (
     <>
+      <EntryTime time={time} />
       <StepIcon className={rowIconClasses} description={description} errorClassName={rowErrorIconClasses} message={message} size={12} />
-      <span className={line}>
-        {description?.label ?? message.text}
-        {tool && tool.result === undefined && <span className={traceRunningClasses}>{texts.toolRunning}</span>}
-        <ToolElapsed after={elapsedAfter} message={message} texts={texts} />
+      <span className={cn("qsl:flex qsl:min-w-0 qsl:flex-1 qsl:items-baseline", thinking && "qsl:italic", active && "qsl:text-wave")}>
+        <StepLabel label={label} />
+        {active && tool && <span className="qsl:flex-none qsl:whitespace-pre"> {texts.toolRunning}</span>}
+        {active && <ToolElapsed after={elapsedAfter} className="qsl:ml-auto qsl:pl-1" message={message} texts={texts} />}
       </span>
+      {tool?.isError && <> <span className="qsl:flex-none qsl:text-destructive" data-step="error">{texts.stepError ?? defaultTexts.stepError}</span></>}
     </>
   );
   const marks = { "data-compact": "true", "data-kind": thinking ? "thinking" : "tool", "data-step": "line" } as const;
@@ -891,33 +986,40 @@ function TraceLine({
   );
 }
 
-/** Elapsed time of a running tool call since Message.at; aria-hidden, so the ticking number never reaches screen readers. */
-function ToolElapsed({ message, after, texts, className = traceRunningClasses }: { message: Message; after: number | undefined; texts: ChatTexts; className?: string }) {
-  const start = stepState(message) === "running" ? messageDate(message.at)?.getTime() : undefined;
+/** Only the elapsed time ticks, hidden from screen readers. */
+function ToolElapsed({ message, after, texts, className = "" }: { message: Message; after: number | undefined; texts: ChatTexts; className?: string }) {
+  const start = messageDate(message.at)?.getTime();
   return after === undefined || start === undefined ? null : <Elapsed after={after} className={className} start={start} texts={texts} />;
 }
 
 function Elapsed({ start, after, className, texts }: { start: number; after: number; className: string; texts: ChatTexts }) {
   const elapsed = useElapsed(start);
   if (elapsed === undefined || elapsed < after) return null;
-  return <span aria-hidden="true" className={cn(className, "qsl:tabular-nums")} data-step="elapsed">{formatElapsed(elapsed, texts)}</span>;
+  return <> <span aria-hidden="true" className={cn("qsl:ml-1 qsl:flex-none qsl:whitespace-nowrap qsl:tabular-nums", className)} data-step="elapsed">{formatElapsed(elapsed, texts)}</span></>;
 }
 
 const messageSide = (message: Message, bubbleOptions?: BubbleOptions): "start" | "end" =>
   (message.role === "user" ? bubbleOptions?.userSide : bubbleOptions?.assistantSide)
     ?? message.bubble?.side ?? (message.role === "user" ? "end" : "start");
 
+const systemTones = {
+  neutral: { Icon: RefreshCwIcon, color: "qsl:text-muted-foreground", label: undefined },
+  warning: { Icon: TriangleAlertIcon, color: "qsl:text-warning", label: "systemWarning" },
+  error: { Icon: CircleAlertIcon, color: "qsl:text-destructive", label: "systemError" },
+} as const;
+
 function Bubble({
+  times,
   message,
   plain,
-  running,
+  active,
   detailMode,
-  dense,
   elapsedAfter,
   expandable,
   texts,
   toolArgumentsText,
   describeTool,
+  renderSystemIcon,
   renderAction,
   renderAttachment,
   onDismissAction,
@@ -925,44 +1027,44 @@ function Bubble({
   messageActions,
   parts = [message],
 }: {
+  times: EntryTimes;
   message: Message;
   parts?: Message[];
   plain: boolean;
-  running: boolean;
+  active: Message | undefined;
   detailMode: DetailMode;
-  dense: boolean;
   elapsedAfter: number | undefined;
   expandable: boolean;
   texts: ChatTexts;
   toolArgumentsText: (tool: ToolInfo) => string;
   describeTool: DescribeTool | undefined;
+  renderSystemIcon?: (message: Message) => ReactNode | undefined;
   renderAction?: (action: PendingAction, text: string) => ReactNode | undefined;
   renderAttachment?: (attachment: ChatAttachment, message: Message) => ReactNode | undefined;
   onDismissAction?: (actionId: string) => void;
   bubbleOptions?: BubbleOptions;
   messageActions?: MessageActionsOptions;
 }) {
-  const stepSpacing = dense ? denseStepClasses : stepClasses;
   const textRef = useRef<HTMLDivElement>(null);
   const partsRef = useRef<HTMLDivElement>(null);
 
   if (message.role === "thinking" || (message.role === "tool" && message.tool)) {
     if (detailMode === "compact") {
-      return <TraceLine className={stepSpacing} describeTool={describeTool} elapsedAfter={elapsedAfter} expandable={expandable} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />;
+      return <TraceLine active={message === active} describeTool={describeTool} elapsedAfter={elapsedAfter} expandable={expandable} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />;
     }
     const thinking = message.role === "thinking";
     const tool = message.tool;
     const description = describeStep(message, describeTool);
     const icon = <StepIcon className={traceIconClasses} description={description} errorClassName={traceErrorIconClasses} message={message} size={12} />;
     const line = (
-      <>
-        {description?.label ?? message.text}
-        {tool && tool.result === undefined && <span className={traceRunningClasses}>{texts.toolRunning}</span>}
-        <ToolElapsed after={elapsedAfter} message={message} texts={texts} />
-      </>
+      <span className={message === active ? "qsl:text-wave" : undefined}>
+        {description?.label ?? (message.text || tool?.name || texts.toolChip)}
+        {message === active && tool && ` ${texts.toolRunning}`}
+        {message === active && <ToolElapsed after={elapsedAfter} message={message} texts={texts} />}
+      </span>
     );
     return (
-      <div className={cn(traceClasses, stepSpacing)} data-kind={thinking ? "thinking" : "tool"} data-step="detail">
+      <div className={traceClasses} data-kind={thinking ? "thinking" : "tool"} data-step="detail">
         {icon}
         <div className="qsl:min-w-0 qsl:flex-1">
           <div className={cn(traceLineClasses, thinking && "qsl:italic qsl:whitespace-pre-wrap")}>{line}</div>
@@ -981,18 +1083,25 @@ function Bubble({
   }
 
   if (message.role === "action" && message.action) {
-    return (
-      <div className={stepSpacing}>
-        <ActionContent action={message.action} onDismissAction={onDismissAction} renderAction={renderAction} text={message.text} texts={texts} />
-      </div>
-    );
+    return <ActionContent action={message.action} onDismissAction={onDismissAction} renderAction={renderAction} text={message.text} texts={texts} />;
   }
 
   if (message.role === "system") {
+    const tone = message.tone ?? "neutral";
+    const { Icon, color, label } = systemTones[tone];
+    const customIcon = tone === "neutral" ? renderSystemIcon?.(message) : undefined;
     return (
-      <div className={cn(stepSpacing, "qsl:border-l-2 qsl:border-destructive/50 qsl:pl-3 qsl:text-small qsl:text-muted-foreground")} data-message="system">
-        <Markdown text={message.text} />
-        <MessageAttachments message={message} renderAttachment={renderAttachment} texts={texts} />
+      <div className={cn("qsl:flex qsl:items-start qsl:gap-[8px] qsl:text-small", color)} data-message="system" data-tone={tone}>
+        {customIcon !== null && (
+          <span aria-hidden={label ? undefined : true} aria-label={label ? texts[label] ?? defaultTexts[label] : undefined} role={label ? "img" : undefined}
+            className="qsl:flex qsl:h-[1lh] qsl:w-[12px] qsl:flex-none qsl:items-center qsl:justify-center qsl:[&_svg]:size-[12px]">
+            {customIcon ?? <Icon size={12} />}
+          </span>
+        )}
+        <div className="qsl:min-w-0 qsl:flex-1">
+          <Markdown text={message.text} />
+          <MessageAttachments message={message} renderAttachment={renderAttachment} texts={texts} />
+        </div>
       </div>
     );
   }
@@ -1007,7 +1116,7 @@ function Bubble({
   const senderLabel = showSender && sender && <span className={cn("qsl:mb-[5px] qsl:table qsl:text-small qsl:font-semibold",
     useBubble && message.bubble && "qsl:rounded-full qsl:border qsl:border-white/30 qsl:bg-black/15 qsl:px-[7px] qsl:py-px qsl:tracking-[0.02em]")} data-chat="sender">{sender}</span>;
   const body = (part: Message, ref?: RefObject<HTMLDivElement | null>) => <>
-    <div data-chat="message-text" ref={ref}><MessageMarkdown message={part} running={running} /></div>
+    <div data-chat="message-text" ref={ref}><MessageMarkdown message={part} running={part === active} /></div>
     <MessageAttachments message={part} renderAttachment={renderAttachment} texts={texts} />
     {part.steered && <small className="qsl:mt-1 qsl:block qsl:text-small qsl:opacity-70" data-chat="steered">{texts.steered}</small>}
   </>;
@@ -1018,17 +1127,22 @@ function Bubble({
   const cursorOf = (part: Message) => part.role === "assistant" && part.textCursor ? JSON.stringify(part.textCursor) : undefined;
   const cursor = cursorOf(message);
   if (!useBubble && parts.length > 1) return (
-    <div className={cn(stepSpacing, "qsl:group/message qsl:relative qsl:w-full qsl:text-foreground")} data-message="answer" data-parts={parts.length}>
+    <div className="qsl:group/message qsl:relative qsl:w-full qsl:text-foreground" data-message="answer" data-parts={parts.length}>
       {senderLabel}
-      <div className="qsl:flex qsl:flex-col qsl:gap-[var(--qsl-chat-answer-part-gap,0.75em)]" data-chat="answer-parts" ref={partsRef}>
-        {parts.map((part) => <div data-chat="answer-part" data-chat-text-cursor={cursorOf(part)} key={part.key}>{body(part)}</div>)}
+      <div className="qsl:flex qsl:flex-col qsl:gap-[var(--qsl-chat-answer-part-gap,8px)]" data-chat="answer-parts" ref={partsRef}>
+        {parts.map((part, index) => (
+          <div data-chat="answer-part" data-chat-text-cursor={cursorOf(part)} key={part.key}>
+            {index > 0 && <EntryTime time={times.get(part)} />}
+            {body(part)}
+          </div>
+        ))}
       </div>
       <MessageActions contentRef={partsRef} message={{ ...message, text: parts.map((part) => part.text.trim()).filter(Boolean).join("\n\n") }}
         options={messageActions} side={side} texts={texts} />
     </div>
   );
   if (!useBubble) return (
-    <div data-chat-text-cursor={cursor} className={cn(stepSpacing, "qsl:group/message qsl:relative qsl:w-full qsl:text-foreground")} data-message="answer">
+    <div data-chat-text-cursor={cursor} className="qsl:group/message qsl:relative qsl:w-full qsl:text-foreground" data-message="answer">
       {content}
       <MessageActions contentRef={textRef} message={message} options={messageActions} side={side} texts={texts} />
     </div>
@@ -1037,7 +1151,7 @@ function Bubble({
   const surfaceClasses = message.bubble
     ? "qsl:rounded-lg"
     : "qsl:rounded-[var(--qsl-bubble-radius,10px)] qsl:border qsl:border-border qsl:bg-secondary qsl:in-data-[tone=material]:rounded-[var(--qsl-bubble-radius,9px)] qsl:in-data-[tone=material]:border-glass-edge/20 qsl:in-data-[tone=material]:bg-primary/15";
-  return <div className={cn(stepSpacing, "qsl:group/message")}>
+  return <div className="qsl:group/message qsl:relative">
     <div data-chat-text-cursor={cursor} className={cn("qsl:relative qsl:flex", side === "end" ? "qsl:justify-end" : "qsl:justify-start")}
       data-message={message.role === "user" && !message.bubble && variant === "default" ? "user" : "bubble"} data-side={side} data-background-width={fullBackground ? "full" : "content"}>
       {fullBackground && <div aria-hidden="true" className={cn("qsl:pointer-events-none qsl:absolute qsl:inset-0", surfaceClasses)} data-chat="bubble-background" style={{ background: message.bubble?.color }} />}
@@ -1070,6 +1184,7 @@ function ActionContent({
   return renderAction?.(action, text) ?? (
     <PendingActionCard
       action={action}
+      approvedLabel={texts.actionApproved}
       dismissedLabel={texts.actionDismissed}
       dismissLabel={texts.dismissAction}
       onDismiss={onDismissAction ? () => onDismissAction(action.actionId) : undefined}
@@ -1113,7 +1228,7 @@ function MessageAttachments({ message, texts, renderAttachment }: {
               {attachment.mediaType.startsWith("video/") && <video className="qsl:block qsl:h-[112px] qsl:w-full qsl:bg-secondary qsl:object-contain" src={attachment.url} controls preload="metadata" aria-label={attachment.name} />}
               <div className="qsl:flex qsl:flex-col qsl:gap-1 qsl:p-2 qsl:[overflow-wrap:anywhere]">
                 <a className="qsl:font-medium" href={attachmentDownloadUrl(attachment.url)} download={attachment.name}>{attachment.name}</a>
-                <small>{formatAttachmentSize(attachment.size)}</small>
+                <small className="qsl:opacity-70">{formatAttachmentSize(attachment.size)}</small>
               </div>
             </li>
           );

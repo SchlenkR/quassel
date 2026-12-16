@@ -48,6 +48,7 @@ test("a resolved action is a receipt in the transcript and leaves the dock empty
   inPanel([user, question("q1", "Publish the draft?")]);
   inPanel([user, question("q1", "Publish the draft?", { status: "approved", result: "published" })]);
   assert.equal(dock()?.children.length, 0);
+  assert.ok(!transcript()?.classList.contains("qsl:[--qsl-fade-overlap:0px]"));
   assert.match(transcript()?.textContent ?? "", /Publish the draft\?published/);
   assert.ok(transcript()?.querySelector("[data-action=resolved]"));
 });
@@ -108,4 +109,45 @@ test("a new open action in the dock is still announced", () => {
   inPanel([user], { announce });
   inPanel([user, question("q1", "Publish the draft?")], { announce });
   assert.deepEqual(announced.map(({ kind, message }) => [kind, message.key]), [["action", "q1"]]);
+});
+
+test("the open action has two lines and only the dismiss control has a frame", () => {
+  inPanel([question("q1", "Include the draft?")], { onDismissAction: () => {} });
+  const action = dock()!.querySelector("[data-action=open]")!;
+  assert.ok(transcript()?.classList.contains("qsl:[--qsl-fade-overlap:0px]"));
+  assert.equal(action.childElementCount, 2);
+  assert.equal(action.firstElementChild?.textContent, "Include the draft?");
+  assert.ok(action.lastElementChild?.querySelector("[data-action=waiting]"));
+  assert.ok(!dock()!.querySelector("[data-slot=card]"));
+  assert.doesNotMatch(action.className, /border|shadow|rounded|qsl:p[xlyr]?-/);
+  const button = action.querySelector("button")!;
+  assert.ok(button.classList.contains("qsl:border"));
+  assert.ok(button.classList.contains("qsl:rounded-[4px]"));
+});
+
+test("adjacent resolved actions show a quiet question and a labeled outcome with the normal block gap", () => {
+  const skipped = question("skip", "Include the appendix?", { status: "dismissed", result: "Already linked." });
+  render(chat([answered, skipped]));
+  const blocks = [...transcript()!.querySelectorAll("[data-chat-block=action]")];
+  assert.equal(blocks.length, 2);
+  assert.ok(blocks[1].classList.contains("qsl:mt-[var(--qsl-chat-message-gap,8px)]"));
+  for (const [index, icon, label, result] of [[0, "check", "approved", "End users"], [1, "x", "dismissed", "Already linked."]] as const) {
+    const row = blocks[index].querySelector("[data-action=resolved]")!;
+    assert.ok(row.previousElementSibling?.classList.contains("qsl:text-muted-foreground"));
+    assert.ok(!row.classList.contains("qsl:text-muted-foreground"));
+    assert.equal(row.textContent, result);
+    assert.equal(row.querySelector(".lucide-" + icon)?.getAttribute("aria-label"), label);
+    assert.ok(!blocks[index].querySelector("[data-slot=card], button"));
+  }
+});
+
+test("dismissal reasons and empty results use the host's fallback labels", () => {
+  const input = [
+    question("one", "First?", { status: "dismissed", result: { reason: "Duplicate" } }),
+    question("two", "Second?", { status: "dismissed", result: null }),
+    question("three", "Third?", { status: "approved" }),
+  ];
+  render(chat(input, { texts: { actionApproved: "Accepted", actionDismissed: "Skipped" } }));
+  assert.deepEqual([...container.querySelectorAll("[data-action=resolved]")].map((row) => row.textContent),
+    ["Duplicate", "Skipped", "Accepted"]);
 });

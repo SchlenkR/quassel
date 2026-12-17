@@ -116,7 +116,7 @@ test("expanded and compact rows protect the filename and the localized error lab
     assert.ok(filename.classList.contains("qsl:flex-none"));
     assert.ok(filename.classList.contains("qsl:max-w-[60%]"));
     assert.ok(filename.previousElementSibling!.classList.contains("qsl:truncate"));
-    assert.equal(filename.parentElement!.title, path);
+    assert.equal(filename.parentElement!.hasAttribute("title"), false, "the visible label needs no tooltip");
     assert.equal(row.textContent, path + " Fehler");
     assert.ok(row.firstElementChild!.classList.contains("qsl:text-destructive"));
     assert.equal(row.lastElementChild!.textContent, "Fehler");
@@ -147,8 +147,8 @@ test("commands, URLs and oversized tails truncate at the end", () => {
   ]) {
     render([done("read")], { detailMode: "compact", describeTool: () => ({ label }) });
     assert.equal(container.querySelector("[data-step=filename]"), null, label);
-    const text = container.querySelector<HTMLElement>("[data-step=line] [title]")!;
-    assert.equal(text.title, label);
+    assert.equal(container.querySelector("[data-step=line] [title]"), null, "the visible label needs no tooltip");
+    const text = container.querySelector<HTMLElement>("[data-step=line] .qsl\\:truncate")!;
     assert.equal(text.textContent, label);
     assert.ok(text.classList.contains("qsl:truncate"));
   }

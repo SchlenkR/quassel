@@ -908,10 +908,10 @@ function StepLabel({ label }: { label: string }) {
   const filenameStart = Math.max(label.lastIndexOf("/"), label.lastIndexOf("\\")) + 1;
   const filename = label.slice(filenameStart);
   if (!filenameStart || !/^[\p{L}\p{N}_.+@-]{1,48}$/u.test(filename) || label.includes("://")) {
-    return <span className="qsl:truncate" title={label}>{label}</span>;
+    return <span className="qsl:truncate">{label}</span>;
   }
   return (
-    <span className="qsl:flex qsl:min-w-0 qsl:whitespace-nowrap qsl:last:grow" title={label}>
+    <span className="qsl:flex qsl:min-w-0 qsl:whitespace-nowrap qsl:last:grow">
       <span className="qsl:truncate">{label.slice(0, filenameStart)}</span>
       <span className="qsl:max-w-[60%] qsl:flex-none qsl:truncate" data-step="filename" dir="rtl"><bdi>{filename}</bdi></span>
     </span>

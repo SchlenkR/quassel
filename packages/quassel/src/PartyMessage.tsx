@@ -143,16 +143,16 @@ function Reactions({ message, hooks, texts }: { message: Message; hooks: PartyHo
         const content = <>{icon(reaction.key)}<span className="qsl:tabular-nums">{reaction.count}</span></>;
         return toggle
           ? <button aria-label={label(reaction.key, reaction.count)} aria-pressed={own} className={cn(classes, "qsl:cursor-pointer qsl:hover:brightness-95")} data-chat="reaction" data-mine={own || undefined}
-            key={reaction.key} onClick={() => toggle(message, reaction.key)} title={label(reaction.key, reaction.count)} type="button">{content}</button>
+            key={reaction.key} onClick={() => toggle(message, reaction.key)} type="button">{content}</button>
           : <span aria-label={label(reaction.key, reaction.count)} className={classes} data-chat="reaction" data-mine={own || undefined} key={reaction.key} role="img">{content}</span>;
       })}
       {toggle && picking && unused.map((key) => (
         <button aria-label={key} className={cn(chipClasses, "qsl:cursor-pointer qsl:bg-[var(--qsl-reaction-background,var(--qsl-background))] qsl:text-muted-foreground qsl:shadow-[var(--qsl-reaction-shadow,0_0_0_1px_var(--qsl-border-soft))] qsl:hover:text-foreground")}
-          data-chat="reaction-choice" key={key} onClick={() => { setPicking(false); toggle(message, key); }} title={key} type="button">{icon(key)}</button>
+          data-chat="reaction-choice" key={key} onClick={() => { setPicking(false); toggle(message, key); }} type="button">{icon(key)}</button>
       ))}
       {toggle && unused.length > 0 && (
         <button aria-expanded={picking} aria-label={texts.addReaction ?? defaultTexts.addReaction} className={cn(chipClasses, "qsl:cursor-pointer qsl:px-1.5 qsl:text-muted-foreground qsl:hover:bg-secondary qsl:hover:text-foreground")}
-          data-chat="add-reaction" onClick={() => setPicking((value) => !value)} title={texts.addReaction ?? defaultTexts.addReaction} type="button"><SmilePlusIcon /></button>
+          data-chat="add-reaction" onClick={() => setPicking((value) => !value)} type="button"><SmilePlusIcon /></button>
       )}
     </div>
   );
@@ -167,12 +167,12 @@ function FloatingReactionPicker({ message, hooks, texts }: { message: Message; h
   return (
     <div className={cn("qsl:relative qsl:transition-opacity", picking ? "qsl:opacity-100" : "qsl:opacity-0 qsl:group-hover/message:opacity-100 qsl:focus-within:opacity-100 qsl:[@media(hover:none)]:opacity-100")}>
       <button aria-expanded={picking} aria-label={texts.addReaction ?? defaultTexts.addReaction} className="qsl:inline-grid qsl:size-6 qsl:cursor-pointer qsl:place-items-center qsl:rounded-md qsl:text-muted-foreground qsl:hover:bg-secondary qsl:hover:text-foreground qsl:[&_svg]:size-[14px]"
-        data-chat="add-reaction" onClick={() => setPicking((value) => !value)} title={texts.addReaction ?? defaultTexts.addReaction} type="button"><SmilePlusIcon /></button>
+        data-chat="add-reaction" onClick={() => setPicking((value) => !value)} type="button"><SmilePlusIcon /></button>
       {picking && (
         <div className="qsl:absolute qsl:top-full qsl:right-0 qsl:z-10 qsl:mt-1 qsl:flex qsl:gap-1 qsl:rounded-full qsl:bg-[var(--qsl-reaction-background,var(--qsl-background))] qsl:p-1 qsl:shadow-[var(--qsl-reaction-shadow,0_0_0_1px_var(--qsl-border-soft))]" data-chat="reaction-picker">
           {choices.map((key) => (
             <button aria-label={key} className={cn(chipClasses, "qsl:cursor-pointer qsl:text-muted-foreground qsl:hover:bg-secondary qsl:hover:text-foreground")}
-              data-chat="reaction-choice" key={key} onClick={() => { setPicking(false); toggle(message, key); }} title={key} type="button">{icon(key)}</button>
+              data-chat="reaction-choice" key={key} onClick={() => { setPicking(false); toggle(message, key); }} type="button">{icon(key)}</button>
           ))}
         </div>
       )}

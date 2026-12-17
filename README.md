@@ -168,11 +168,13 @@ to show them elsewhere, or use `detailsContainer={null}` when the host displays 
 ## Text size
 
 quassel defaults to 13px. Set `--qsl-font-size` on a wrapper, or `1em` to inherit the host's
-font size. Messages, steps, timestamps and the composer use that base with line height 1.4.
-`--qsl-line-height` sets the shared line height. `--qsl-small-scale` defaults to 1 and scales
+font size. `--qsl-line-height` sets the line height for plain text, steps, timestamps and the
+composer (default 1.4). `--qsl-small-scale` defaults to 1 and scales
 secondary text relative to the base. `--qsl-font` and `--qsl-mono` select the font families.
 
-`Markdown` uses the same typography in answers and standalone documents:
+`--qsl-markdown-line-height` sets the Markdown body line height (default 1.6). At the default
+font size, blocks are 12px apart and list items are 8px apart. The gaps scale with the font
+size. `Markdown` uses the same typography in answers and standalone documents.
 
 ```tsx
 <Markdown text={documentText} />
@@ -206,8 +208,8 @@ with the background), `--qsl-wave-highlight` (foreground mixed with CanvasText) 
 
 Timestamps are off by default. With `showTimestamps`, `timestampOptions.show` defaults to
 `"turns"`. A time appears at turn starts, on a new day and after a pause of at least five
-minutes between consecutive dated entries (`pauseAfter: 300000` in milliseconds). Hover or
-focus within a block to see its time. Use `show: "all"` for every block. Set
+minutes between consecutive dated entries (`pauseAfter: 300000` in milliseconds).
+Use `show: "all"` for every block. Set
 `showDaySeparators: true` for centered dates between lines.
 
 - `position: "above"` places the time above the block. `align` accepts `"end"` (default),

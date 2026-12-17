@@ -10,10 +10,10 @@ export function TimestampSwitch({ showTimestamps, onChange, texts, className }: 
 }) {
   const labels = { ...defaultTexts, ...texts };
   const { Button } = useQuasselComponents();
-  const title = showTimestamps ? labels.hideTimestamps : labels.showTimestamps;
+  const label = showTimestamps ? labels.hideTimestamps : labels.showTimestamps;
   return (
-    <Button aria-label={title} aria-pressed={showTimestamps} className={className}
-      onClick={() => onChange(!showTimestamps)} size="icon-sm" title={title} variant="ghost">
+    <Button aria-label={label} aria-pressed={showTimestamps} className={className}
+      onClick={() => onChange(!showTimestamps)} size="icon-sm" variant="ghost">
       {showTimestamps ? <ClockIcon /> : <ClockFadingIcon />}
     </Button>
   );

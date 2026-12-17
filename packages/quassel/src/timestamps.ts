@@ -48,13 +48,12 @@ export function timestampDay(date: Date, options: TimestampOptions = {}): { key:
   return { key: dayFormatter(options.timeZone).format(date), label: dayLabel(date, options) };
 }
 
-export type Timestamp = { date: Date; label: string; reveal: boolean };
+export type Timestamp = { date: Date; label: string };
 
 export function createTimeline(enabled: boolean, options: TimestampOptions = {}, now = Date.now()) {
   const turns = enabled && options.show !== "all";
   const calendar = turns || options.showDaySeparators ? dayFormatter(options.timeZone) : undefined;
   const clock = enabled ? clockFormatter(options, now) : undefined;
-  const hint = turns && options.format === "relative" ? clockFormatter({ ...options, format: "time" }, now) : undefined;
   let previousDay: string | undefined;
   let previousTime: number | undefined;
 
@@ -69,9 +68,9 @@ export function createTimeline(enabled: boolean, options: TimestampOptions = {},
     const day = options.showDaySeparators && newDay && key ? { key, label: dayLabel(date, options) } : undefined;
     if (!clock) return { day };
 
-    const reveal = turns && !newDay && previousTime !== undefined && date.getTime() - previousTime < (options.pauseAfter ?? 300_000);
-    previousTime = date.getTime();
-    const label = reveal && hint ? hint(date) : clock(date);
-    return { day, time: { date, label, reveal } };
+    const current = date.getTime();
+    const show = !turns || newDay || previousTime === undefined || current - previousTime >= (options.pauseAfter ?? 300_000);
+    previousTime = current;
+    return show ? { day, time: { date, label: clock(date) } } : { day };
   };
 }

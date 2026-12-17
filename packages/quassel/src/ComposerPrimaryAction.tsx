@@ -90,6 +90,7 @@ export function ComposerPrimaryAction({ hasContent, running, sending, disabled, 
     {state === "recording" && button && <RecordingAura anchor={button} level={microphone?.level} />}
     <button
       aria-busy={busy || undefined}
+      aria-description={state === "microphone" ? texts.microphoneHint : undefined}
       aria-label={label}
       aria-pressed={voice ? state === "recording" : undefined}
       className="qsl:primary-action"
@@ -139,7 +140,6 @@ export function ComposerPrimaryAction({ hasContent, running, sending, disabled, 
       }}
       onPointerUp={(event) => { if (press.current?.source === "pointer" && press.current.pointerId === event.pointerId) end(event.timeStamp); }}
       ref={setButton}
-      title={state === "microphone" ? texts.microphoneHint : label}
       type="button"
     >
       <span aria-hidden="true" className="qsl:primary-icon" data-active={state === "microphone" || state === "recording"}><MicIcon /></span>

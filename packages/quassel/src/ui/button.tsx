@@ -43,6 +43,7 @@ function Button({
   className,
   variant = "default",
   size = "default",
+  title: _title,
   ...props
 }: ButtonPrimitive.Props & VariantProps<typeof buttonVariants>) {
   return (

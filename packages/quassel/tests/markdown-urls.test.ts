@@ -24,9 +24,12 @@ const image = () => container.querySelector("img")?.getAttribute("src");
 const link = () => container.querySelector("a")?.getAttribute("href");
 
 test("resolveUrl maps link and image addresses before the link policy", () => {
-  render(createElement(QuasselProvider, { resolveUrl: toFiles, children: markdown("![shot](@docs/a.png) [report](@docs/b.md)") }));
+  render(createElement(QuasselProvider, { resolveUrl: toFiles, children: markdown('![shot](@docs/a.png "Preview") [report](@docs/b.md "Open")') }));
   assert.equal(image(), "/files/docs/a.png");
   assert.equal(link(), "/files/docs/b.md");
+  assert.equal(container.querySelector("img")?.alt, "shot");
+  assert.equal(container.querySelector("a")?.textContent, "report");
+  assert.equal(container.querySelector("[title]"), null);
 });
 
 test("a resolved address still passes the link policy", () => {

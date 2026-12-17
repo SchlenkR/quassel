@@ -57,17 +57,17 @@ test("headings scale from the base and only an explicit divider draws a rule", (
   assert.match(rule("hr"), /border-top: 1px solid var\(--qsl-border-soft/);
 });
 
-test("paragraphs, lists and code use the same scaled 4 and 8px spacing", () => {
+test("paragraphs, lists and code use scaled 8 and 12px spacing", () => {
   render("Intro\n\n- Short\n  - Nested\n- Longer\n\n  Second paragraph\n\nAfter\n\n```\nvalue\n```");
   for (const selector of ["p + ul", "li > ul", "li > p + p", "ul + p", "p + pre"]) {
     assert.ok(container.querySelector(selector), selector);
   }
-  assert.ok(blockGap().includes(`margin-top: ${units(8)};`));
+  assert.ok(blockGap().includes(`margin-top: ${units(12)};`));
   for (const selector of ["p + :where(ul, ol)", "li > :where(ul, ol)", "li + li"]) {
-    assert.ok(rule(selector).includes(`margin-top: ${units(4)};`), selector);
+    assert.ok(rule(selector).includes(`margin-top: ${units(8)};`), selector);
   }
   for (const selector of ["li + li:has(> p ~ p)", "li:has(> p ~ p) + li"]) {
-    assert.ok(rule(selector).includes(`margin-top: ${units(8)};`), selector);
+    assert.ok(rule(selector).includes(`margin-top: ${units(12)};`), selector);
   }
   assert.match(rule("li > p:first-child"), /margin-top: 0;/);
   assert.match(rule("[data-quassel-code] > pre"), /margin-top: 0;/);
@@ -147,7 +147,7 @@ test("only the table scrolls and the following paragraph stays in the full answe
     const paragraph = container.querySelector("[data-quassel-markdown] > div > p")!;
     assert.ok(scroll.nextElementSibling === paragraph);
     assert.equal(paragraph.textContent, "Full width paragraph.");
-    assert.ok(blockGap().includes(`margin-top: ${units(8)};`));
+    assert.ok(blockGap().includes(`margin-top: ${units(12)};`));
   }
   assert.match(rule(":where(th, td)"), /max-width: 44ch;/);
   assert.match(rule(":where(th, td)"), /overflow-wrap: break-word;/);

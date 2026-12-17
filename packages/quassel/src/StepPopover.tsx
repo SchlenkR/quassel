@@ -74,7 +74,7 @@ export function StepPopover({
         <div className="qsl:flex qsl:flex-none qsl:items-center qsl:gap-2 qsl:border-b qsl:border-border-soft qsl:px-4 qsl:py-2.5">
           <StepIcon className="qsl:text-muted-foreground" description={description} errorClassName="qsl:text-destructive" message={message} size={14} />
           <span className="qsl:max-h-[20dvh] qsl:min-w-0 qsl:flex-1 qsl:overflow-auto qsl:font-medium qsl:[overflow-wrap:anywhere]">{title}</span>
-          <Button aria-label={texts.close} className="qsl:flex-none" onClick={onClose} size="icon-sm" title={texts.close} variant="ghost">
+          <Button aria-label={texts.close} className="qsl:flex-none" onClick={onClose} size="icon-sm" variant="ghost">
             <XIcon />
           </Button>
         </div>

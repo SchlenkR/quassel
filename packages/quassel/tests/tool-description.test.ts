@@ -45,9 +45,13 @@ test("every step view shows the described label and icon and keeps the defaults 
     assert.deepEqual(icons(), ["order", "mail", "wrench"], detailMode);
     assert.deepEqual(toolText(), labels, detailMode);
   }
-  render(messages, { detailMode: "icons", describeTool });
-  assert.deepEqual(icons(), ["order", "mail", "wrench"]);
-  assert.deepEqual([...container.querySelectorAll("[data-step=chip]")].map((chip) => chip.getAttribute("title")), ["Read the order", "Send the mail", "unknown_tool"]);
+  for (const stepsExpandable of [true, false]) {
+    render(messages, { detailMode: "icons", describeTool, stepsExpandable });
+    assert.deepEqual(icons(), ["order", "mail", "wrench"]);
+    const chips = [...container.querySelectorAll(stepsExpandable ? "button[data-step=chip]" : '[data-step=chip][role="img"]')];
+    assert.deepEqual(chips.map((chip) => chip.getAttribute("aria-label")), ["Read the order", "Send the mail", "unknown_tool"]);
+    assert.equal(container.querySelector("[title]"), null);
+  }
   render(messages, { detailMode: "grouped", describeTool });
   act(() => container.querySelector<HTMLButtonElement>("[data-step=group] > button")?.click());
   assert.deepEqual(icons(), ["order", "mail", "wrench"]);

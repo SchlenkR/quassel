@@ -1,6 +1,5 @@
 import { window } from "./dom";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, test } from "node:test";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
@@ -33,7 +32,10 @@ const render = (input = messages, options: TimestampOptions = {}, props: Options
     timestampOptions: { timeZone: "UTC", ...options }, ...props,
   })));
 const times = () => [...container.querySelectorAll("time")];
-const visible = () => times().filter((time) => time.dataset.timestamp === "visible").map((time) => time.textContent);
+const visible = () => times().map((time) => {
+  assert.equal(time.dataset.timestamp, "visible");
+  return time.textContent;
+});
 
 test("times default to above the block at the end with a 4px gap and no indent", () => {
   render();
@@ -51,10 +53,10 @@ test("times default to above the block at the end with a 4px gap and no indent",
 
 test("above follows the selected edge or message side and aside always uses the start edge", () => {
   for (const align of ["start", "end", "message"] as const) {
-    render(messages, { align });
+    render(messages, { align, show: "all" });
     assert.deepEqual(times().map((time) => time.classList.contains("qsl:self-end")),
       align === "message" ? [true, false, false] : messages.map(() => align === "end"));
-    render(messages, { align, position: "aside" });
+    render(messages, { align, position: "aside", show: "all" });
     for (const time of times()) {
       assert.equal(time.parentElement!.dataset.timestampPosition, "aside");
       assert.ok(time.classList.contains("qsl:ms-[var(--qsl-timestamp-indent,0px)]"));
@@ -81,12 +83,11 @@ test("pauses use consecutive dated entries and restart with each prompt", () => 
   render(input);
   assert.deepEqual(visible(), ["12:00", "12:10", "12:11"]);
   assert.equal(container.querySelectorAll("[data-message=answer]").length, 2);
-  assert.deepEqual(times().map((time) => time.getAttribute("datetime")), input.map((message) => message.at));
+  assert.deepEqual(times().map((time) => time.getAttribute("datetime")), [prompt.at, input[5].at, input[6].at]);
   render(input, { show: "turns", pauseAfter: 120_000 });
   assert.deepEqual(visible(), ["12:00", "12:04", "12:10", "12:11"]);
   render(input, { show: "all" });
   assert.deepEqual(visible(), ["12:00", "12:01", "12:02", "12:11"]);
-  assert.equal(container.querySelector("[data-timestamp=reveal]"), null);
   assert.equal(container.querySelectorAll("[data-message=answer]").length, 1);
 });
 
@@ -140,27 +141,12 @@ test("midnight follows the configured time zone even without day separators", ()
   }
 });
 
-test("reveal times remain readable without tab stops and transition only when motion is allowed", () => {
-  render(messages, { format: "relative" });
-  const hints = [...container.querySelectorAll("time[data-timestamp=reveal]")];
-  assert.deepEqual(hints.map((time) => time.textContent), ["12:01", "12:02"]);
-  assert.deepEqual(hints.map((time) => time.getAttribute("datetime")), [step.at, answer.at]);
-  for (const hint of hints) {
-    assert.ok(!hint.closest("[aria-hidden=true], [hidden]"));
-    assert.ok(!hint.parentElement!.hasAttribute("tabindex"));
-    assert.ok(!hint.hasAttribute("tabindex"));
-  }
-  const css = readFileSync(new URL("../build/chat.css", import.meta.url), "utf8");
-  assert.match(css, /:is\(:hover, :focus-within\) > time\[data-timestamp="?reveal"?\]/);
-  assert.match(css, /prefers-reduced-motion: no-preference\)\s*\{\s*transition: opacity/);
-});
-
-test("expanded group rows, chips and separate answer parts keep each entry time", () => {
+test("expanded group rows, chips and separate answer parts add no times within a turn", () => {
   const input = [prompt, step, entry("thinking", "12:02"), entry("assistant", "12:03"), entry("assistant", "12:04")];
   for (const detailMode of ["grouped", "chips", "icons"] as const) {
     render(input, {}, { detailMode });
     if (detailMode === "grouped") act(() => container.querySelector<HTMLButtonElement>("[data-step=group] > button")!.click());
-    assert.deepEqual(times().map((time) => time.getAttribute("datetime")), input.map((message) => message.at));
+    assert.deepEqual(times().map((time) => time.getAttribute("datetime")), [prompt.at]);
     assert.deepEqual(visible(), ["12:00"]);
   }
 });
@@ -173,7 +159,7 @@ test("pauses split step groups and hidden summaries never consume a visible time
   render(input, {}, { detailMode: "grouped", renderTurnSummary: () => null });
   assert.deepEqual(visible(), ["12:00", "12:07"]);
   render(input, {}, { detailMode: "grouped", renderTurnSummary: () => "Checked" });
-  assert.deepEqual(times().map((time) => time.textContent), ["12:00", "12:01", "12:07"]);
+  assert.deepEqual(visible(), ["12:00", "12:07"]);
 });
 
 test("actions and system notices share the same clock policy as answers", () => {
@@ -181,7 +167,7 @@ test("actions and system notices share the same clock policy as answers", () => 
   const input = [prompt, entry("system", "12:01"), action, entry("system", "12:04")];
   render(input);
   assert.deepEqual(visible(), ["12:00", "12:04"]);
-  assert.deepEqual(times().map((time) => time.getAttribute("datetime")), input.map((message) => message.at));
+  assert.deepEqual(times().map((time) => time.getAttribute("datetime")), [prompt.at, input[3].at]);
 });
 
 test("multi-party headers keep their own time without duplicate clocks", () => {

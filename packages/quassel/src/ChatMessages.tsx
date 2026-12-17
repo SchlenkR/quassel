@@ -33,13 +33,6 @@ function blockSpacing(previous: BlockKind | undefined, current: BlockKind) {
 
 const timeClasses = "qsl:flex-none qsl:text-small qsl:tabular-nums qsl:text-muted-foreground";
 
-type EntryTimes = ReadonlyMap<Message, Timestamp>;
-
-function EntryTime({ time }: { time?: Timestamp }) {
-  if (!time?.reveal) return null;
-  return <time className={timeClasses} data-timestamp="reveal" dateTime={time.date.toISOString()}>{time.label}</time>;
-}
-
 const traceClasses = "qsl:flex qsl:min-h-[24px] qsl:w-full qsl:gap-[8px] qsl:py-[var(--qsl-tool-row-padding,1px)] qsl:text-left qsl:text-small qsl:tabular-nums qsl:text-muted-foreground";
 const traceButtonClasses = "qsl:-ml-[4px] qsl:w-[calc(100%_+_4px)] qsl:cursor-pointer qsl:pl-[4px] qsl:rounded-md qsl:pr-2 qsl:transition-colors qsl:hover:bg-secondary qsl:hover:text-foreground qsl:focus-visible:bg-secondary qsl:focus-visible:text-foreground qsl:focus-visible:outline-none";
 const traceIconClasses = "qsl:mt-0.5 qsl:flex-none qsl:opacity-60";
@@ -396,12 +389,12 @@ export function ChatMessages({
     const aside = position === "aside";
     const end = align === "end" || (align === "message" && side === "end");
     blocks.push(
-      <div className={cn(spacing, time ? "qsl:relative qsl:flex qsl:gap-[var(--qsl-timestamp-gap,4px)]" : "qsl:flow-root",
+      <div className={cn(spacing, time ? "qsl:flex qsl:gap-[var(--qsl-timestamp-gap,4px)]" : "qsl:flow-root",
         time && (aside ? "qsl:items-baseline" : "qsl:flex-col qsl:items-stretch"))}
-        data-chat-block={kind} data-chat={time && !time.reveal ? "timestamped" : undefined}
-        data-timestamp-position={time && position} data-timestamp-align={time && (aside || !end ? "start" : "end")} key={key}>
+        data-chat-block={kind} data-chat={time && "timestamped"}
+        data-timestamp-position={time && position} key={key}>
         {time && (
-          <time dateTime={time.date.toISOString()} data-timestamp={time.reveal ? "reveal" : "visible"}
+          <time dateTime={time.date.toISOString()} data-timestamp="visible"
             className={cn(timeClasses,
               aside || !end ? "qsl:ms-[var(--qsl-timestamp-indent,0px)]" : "qsl:me-[var(--qsl-timestamp-indent,0px)]",
               !aside && (end ? "qsl:self-end" : "qsl:self-start"),
@@ -455,7 +448,6 @@ export function ChatMessages({
     message.role === "thinking" || message.role === "tool" ? "step" : message.role === "assistant" ? "answer" : message.role,
     `message-${parts[0].key}`,
     <Bubble
-      times={times}
       detailMode={detailMode}
       elapsedAfter={elapsedAfter}
       expandable={stepsExpandable}
@@ -488,7 +480,6 @@ export function ChatMessages({
       pushBlock("step", `message-${group[0].key}`,
         groupMode ? (
           <StepGroup
-            times={times}
             elapsedAfter={elapsedAfter}
             expandable={stepsExpandable}
             groupExpandable={groupsExpandable}
@@ -500,7 +491,6 @@ export function ChatMessages({
           />
         ) : (
           <StepRow
-            times={times}
             runningStep={runningStep}
             elapsedAfter={elapsedAfter}
             expandable={stepsExpandable}
@@ -526,7 +516,7 @@ export function ChatMessages({
     const afterReply = answers.length > 0 || (!group.length && (previous === "answer" || previous === "action"));
     const startsTurn = message.role === "user" || (message.role === "system" && afterReply);
     const { day, time } = nextTime(message.at, startsTurn);
-    if (day || (time && !time.reveal && timestampOptions?.show !== "all")) closeGroup();
+    if (day || (time && timestampOptions?.show !== "all")) closeGroup();
     if (day) {
       pushBlock("day", `day-${message.key}`, <Divider kind="day" label={day.label} day={day.key} />);
       lastParty = undefined;
@@ -687,7 +677,7 @@ export function ChatMessages({
       </div>
       {showJumpToEnd && (
         <div className="qsl:pointer-events-none qsl:absolute qsl:inset-x-0 qsl:bottom-[calc(var(--qsl-composer-height,0px)_+_12px)] qsl:z-10 qsl:flex qsl:justify-center">
-          <Button aria-label={allTexts.jumpToEnd} className="qsl:pointer-events-auto qsl:rounded-full qsl:border qsl:border-primary-foreground/20 qsl:shadow-md" size="icon" title={allTexts.jumpToEnd} variant="default" onClick={() => {
+          <Button aria-label={allTexts.jumpToEnd} className="qsl:pointer-events-auto qsl:rounded-full qsl:border qsl:border-primary-foreground/20 qsl:shadow-md" size="icon" variant="default" onClick={() => {
             if (scrollArea.current) {
               scroll.jump(scrollArea.current);
             }
@@ -714,7 +704,6 @@ export function ChatMessages({
 
 /** Consecutive steps as chips side by side; the line wraps when space runs out. */
 function StepRow({
-  times,
   messages,
   runningStep,
   withText,
@@ -725,7 +714,6 @@ function StepRow({
   describeTool,
   toolLabel,
 }: {
-  times: EntryTimes;
   messages: Message[];
   runningStep: Message | undefined;
   withText: boolean;
@@ -741,7 +729,7 @@ function StepRow({
 
   return (
     <div className="qsl:flex qsl:flex-wrap qsl:items-center qsl:gap-x-1.5 qsl:gap-y-[var(--qsl-chat-dense-message-gap,4px)]" data-step="row">
-      {messages.map((message, index) => {
+      {messages.map((message) => {
         const thinking = message.role === "thinking";
         const description = describeStep(message, describeTool);
         const state = stepState(message);
@@ -749,7 +737,6 @@ function StepRow({
         const label = thinking ? texts.thinkingChip : description?.label ?? toolLabel ?? (message.tool?.name || message.text || texts.toolChip);
         const content = (
           <>
-            {index > 0 && <EntryTime time={times.get(message)} />}
             <StepIcon description={description} errorClassName="qsl:text-destructive" message={message} size={11} />
             {withText && (
               <span className={cn("qsl:flex qsl:min-w-0 qsl:items-baseline", running && "qsl:text-wave")}>
@@ -763,7 +750,8 @@ function StepRow({
         const classes = cn(chipClasses, !withText && "qsl:p-1", !withText && running && "qsl:animate-fade-pulse qsl:motion-reduce:animate-none qsl:forced-colors:animate-none");
         if (!expandable) {
           return (
-            <span className={classes} data-kind={thinking ? "thinking" : "tool"} data-state={state} data-step="chip" key={message.key} title={label}>
+            <span aria-label={withText ? undefined : label} className={classes} data-kind={thinking ? "thinking" : "tool"}
+              data-state={state} data-step="chip" key={message.key} role={withText ? undefined : "img"}>
               {content}
             </span>
           );
@@ -771,13 +759,13 @@ function StepRow({
         return (
           <button
             aria-haspopup="dialog"
+            aria-label={withText ? undefined : label}
             className={cn(classes, chipInteractiveClasses)}
             data-kind={thinking ? "thinking" : "tool"}
             data-state={state}
             data-step="chip"
             key={message.key}
             onClick={(event) => setDetail({ key: message.key, position: stepPopoverOrigin(event) })}
-            title={label}
             type="button"
           >
             {content}
@@ -803,7 +791,6 @@ const StepSeparator = () => <><span aria-hidden className="qsl:mx-2 qsl:inline-b
 /** Consecutive steps behind a header line; expanded, they stand below it as single-line rows. */
 
 function StepGroup({
-  times,
   messages,
   runningStep,
   elapsedAfter,
@@ -813,7 +800,6 @@ function StepGroup({
   toolArgumentsText,
   describeTool,
 }: {
-  times: EntryTimes;
   messages: Message[];
   /** The step the collapsed header names while the chat runs; undefined = nothing running. */
   runningStep: Message | undefined;
@@ -884,8 +870,8 @@ function StepGroup({
       </button>
       {open && (
         <div className={cn(groupGap, "qsl:ml-[6px] qsl:flex qsl:flex-col qsl:gap-[var(--qsl-tool-group-gap,4px)] qsl:border-l qsl:border-border-soft qsl:pl-[13px]")} data-step="children">
-          {messages.map((message, index) => (
-            <TraceLine time={index > 0 ? times.get(message) : undefined} active={message === runningStep} describeTool={describeTool} elapsedAfter={elapsedAfter} expandable={expandable} key={message.key} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />
+          {messages.map((message) => (
+            <TraceLine active={message === runningStep} describeTool={describeTool} elapsedAfter={elapsedAfter} expandable={expandable} key={message.key} message={message} texts={texts} toolArgumentsText={toolArgumentsText} />
           ))}
         </div>
       )}
@@ -923,7 +909,6 @@ function StepLabel({ label }: { label: string }) {
 
 /** One step as one line; when enabled, a click opens the details in the popover. */
 function TraceLine({
-  time,
   message,
   active,
   elapsedAfter,
@@ -932,7 +917,6 @@ function TraceLine({
   toolArgumentsText,
   describeTool,
 }: {
-  time?: Timestamp;
   message: Message;
   active: boolean;
   elapsedAfter: number | undefined;
@@ -949,7 +933,6 @@ function TraceLine({
   const label = description?.label ?? (message.text || tool?.name || texts.toolChip);
   const content = (
     <>
-      <EntryTime time={time} />
       <StepIcon className={rowIconClasses} description={description} errorClassName={rowErrorIconClasses} message={message} size={12} />
       <span className={cn("qsl:flex qsl:min-w-0 qsl:flex-1 qsl:items-baseline", thinking && "qsl:italic", active && "qsl:text-wave")}>
         <StepLabel label={label} />
@@ -1012,7 +995,6 @@ const systemTones = {
 } as const;
 
 function Bubble({
-  times,
   message,
   plain,
   active,
@@ -1030,7 +1012,6 @@ function Bubble({
   messageActions,
   parts = [message],
 }: {
-  times: EntryTimes;
   message: Message;
   parts?: Message[];
   plain: boolean;
@@ -1133,9 +1114,8 @@ function Bubble({
     <div className="qsl:group/message qsl:relative qsl:w-full qsl:text-foreground" data-message="answer" data-parts={parts.length}>
       {senderLabel}
       <div className="qsl:flex qsl:flex-col qsl:gap-[var(--qsl-chat-answer-part-gap,8px)]" data-chat="answer-parts" ref={partsRef}>
-        {parts.map((part, index) => (
+        {parts.map((part) => (
           <div data-chat="answer-part" data-chat-text-cursor={cursorOf(part)} key={part.key}>
-            {index > 0 && <EntryTime time={times.get(part)} />}
             {body(part)}
           </div>
         ))}
@@ -1218,7 +1198,6 @@ function MessageAttachments({ message, texts, renderAttachment }: {
                   type="button"
                   className="qsl:block qsl:cursor-zoom-in qsl:bg-secondary"
                   aria-label={fillText(texts.enlargeImage ?? defaultTexts.enlargeImage, { name: attachment.name })}
-                  title={attachment.name}
                   onClick={() => setEnlarged(attachment)}
                   data-chat="attachment-image"
                 >

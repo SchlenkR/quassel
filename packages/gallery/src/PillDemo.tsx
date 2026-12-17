@@ -26,10 +26,10 @@ function VoiceStrip({ level, pending = false }: { level: number; pending?: boole
 
 function HostButtons({ onMenu, onConversation, conversation = false }: { onMenu?: () => void; onConversation?: () => void; conversation?: boolean }) {
   return <>
-    <button className="pill-host-button" type="button" aria-label="Einstellungen" title="Einstellungen" onClick={onMenu}>
+    <button className="pill-host-button" type="button" aria-label="Einstellungen" onClick={onMenu}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="3" /><circle cx="15" cy="17" r="3" /></svg>
     </button>
-    <button className="pill-host-button" type="button" aria-label="Gespräch umschalten" title="Gespräch umschalten" aria-pressed={conversation} onClick={onConversation}>
+    <button className="pill-host-button" type="button" aria-label="Gespr&auml;ch umschalten" aria-pressed={conversation} onClick={onConversation}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v10H8l-4 3V4Zm15 5h2v12l-4-3h-6v-1" /></svg>
     </button>
   </>;

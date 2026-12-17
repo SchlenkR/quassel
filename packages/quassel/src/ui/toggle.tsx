@@ -28,6 +28,7 @@ function Toggle({
   className,
   variant = "default",
   size = "default",
+  title: _title,
   ...props
 }: TogglePrimitive.Props & VariantProps<typeof toggleVariants>) {
   return (

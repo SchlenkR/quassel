@@ -15,6 +15,7 @@ export interface QuasselButtonProps {
   disabled?: boolean;
   title?: string;
   "aria-label"?: string;
+  "aria-description"?: string;
   "aria-pressed"?: boolean;
   onClick?: () => void;
   children?: ReactNode;

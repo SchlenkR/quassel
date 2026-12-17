@@ -431,7 +431,7 @@ export function ChatInputToolbar({
                 <video className={attachmentMediaClasses} controls preload="metadata" aria-label={entry.file.name} src={`data:${entry.input.mediaType};base64,${entry.input.data}`} />
               )}
               <div className="qsl:flex qsl:flex-col qsl:gap-1 qsl:p-2 qsl:pr-8 qsl:[overflow-wrap:anywhere]">
-                <span className="qsl:font-medium" title={entry.file.name}>{entry.file.name}</span>
+                <span className="qsl:font-medium">{entry.file.name}</span>
                 <small className="qsl:text-muted-foreground">{formatAttachmentSize(entry.file.size)}</small>
                 {entry.status === "reading" && <small className="qsl:text-muted-foreground" role="status">{allTexts.attachmentPreparing}</small>}
                 {entry.status === "error" && <small className="qsl:text-destructive" role="alert">{entry.error}</small>}
@@ -446,7 +446,6 @@ export function ChatInputToolbar({
                   textareaRef.current?.focus();
                 }}
                 size="icon-sm"
-                title={fillText(allTexts.removeAttachment, { name: entry.file.name })}
                 variant="outline"
               ><XIcon /></Button>
             </li>
@@ -485,29 +484,28 @@ export function ChatInputToolbar({
               disabled={disabled || sendDisabled || sending || attachmentBlocked || !!capabilityError || !hasContent}
               onClick={() => { void send(); }}
               size="icon-sm"
-              title={running ? allTexts.sendIntoRun : allTexts.send}
             >
               <SendIcon size={14} />
             </Button>
           )}
   </>;
   const actionButtons = actions?.map((action, index) => action.active === undefined ? (
-    <Button aria-label={action.label ?? action.title} disabled={action.disabled} key={index} onClick={action.onClick} size="sm" title={action.title ?? action.label} variant="ghost">
+    <Button aria-label={action.label ?? action.title} disabled={action.disabled} key={index} onClick={action.onClick} size="sm" variant="ghost">
       {action.icon}
       {action.label && <span className={action.icon ? "qsl:in-data-[compact=true]:hidden" : undefined}>{action.label}</span>}
     </Button>
   ) : (
-    <Toggle aria-label={action.label ?? action.title} disabled={action.disabled} key={index} onPressedChange={() => action.onClick()} pressed={action.active} size="sm" title={action.title ?? action.label}>
+    <Toggle aria-label={action.label ?? action.title} disabled={action.disabled} key={index} onPressedChange={() => action.onClick()} pressed={action.active} size="sm">
       {action.icon}
       {action.label && <span className={action.icon ? "qsl:in-data-[compact=true]:hidden" : undefined}>{action.label}</span>}
     </Toggle>
   ));
   const attachButton = attachmentsEnabled && <Button
+    aria-description={fillText(allTexts.attachFilesHint, { count: MAX_CHAT_ATTACHMENTS, size: maxAttachmentSizeLabel })}
     aria-label={allTexts.attachFiles}
     disabled={disabled || sending}
     onClick={() => fileInput.inputRef.current?.click()}
     size="icon-sm"
-    title={fillText(allTexts.attachFilesHint, { count: MAX_CHAT_ATTACHMENTS, size: maxAttachmentSizeLabel })}
     variant="ghost"
   >
     <PaperclipIcon />

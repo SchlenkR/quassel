@@ -136,7 +136,7 @@ test("only the outer block sets the gap, with and without timestamps", () => {
     { ...messages[2], key: "more" }, action, notice, { ...messages[0], key: "next" },
   ];
   for (const position of [undefined, "aside", "above"] as const) {
-    render({ detailMode: "compact", showTimestamps: !!position, timestampOptions: { position }, running: true }, history);
+    render({ detailMode: "compact", showTimestamps: !!position, timestampOptions: { position, show: "all" }, running: true }, history);
     assert.deepEqual(gaps(), [[], normal, dense, result, normal, normal, turn, normal]);
     assert.ok(container.querySelector("[data-chat=answer-parts]")?.classList.contains("qsl:gap-[var(--qsl-chat-answer-part-gap,8px)]"));
     assert.equal(container.querySelectorAll("[data-timestamp-position]").length, position ? 7 : 0);
@@ -192,7 +192,7 @@ test("step content, time, notices, cards and summaries share the answer edge", (
       aligned(selector);
     }
   }
-  render({ showTimestamps: true, timestampOptions: { position: "above" }, renderTurnSummary: () => "Summary" }, [...messages, notice, action]);
+  render({ showTimestamps: true, timestampOptions: { position: "above", show: "all" }, renderTurnSummary: () => "Summary" }, [...messages, notice, action]);
   for (const selector of ["[data-message=answer]", "[data-chat=turn-summary]", "[data-message=system]", "[data-chat-block=action]", "[data-chat-block=answer] time"]) {
     aligned(selector);
   }

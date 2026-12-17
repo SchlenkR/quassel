@@ -28,10 +28,6 @@ const ICONS: Record<DetailMode, LucideIcon> = {
 export const detailModeLabel = (mode: DetailMode, texts?: Partial<ChatTexts>): string =>
   ({ ...defaultTexts, ...texts })[TEXT_KEYS[mode]];
 
-/**
- * An icon button that cycles the detail level of the thinking and tool steps. The order comes
- * from `modes`, the current value shows in the icon and in the tooltip.
- */
 export function DetailModeSwitch({
   mode,
   onChange,
@@ -51,9 +47,9 @@ export function DetailModeSwitch({
   const current = modes.indexOf(mode);
   const next = modes[(current < 0 ? 0 : current + 1) % modes.length];
   const Icon = ICONS[mode];
-  const title = `${allTexts.detailModeTitle}: ${detailModeLabel(mode, texts)}`;
+  const label = `${allTexts.detailModeTitle}: ${detailModeLabel(mode, texts)}`;
   return (
-    <Button aria-label={title} className={className} onClick={() => onChange(next)} size="icon-sm" title={title} variant="ghost">
+    <Button aria-label={label} className={className} onClick={() => onChange(next)} size="icon-sm" variant="ghost">
       <Icon />
     </Button>
   );

@@ -140,7 +140,7 @@ function LayoutDemo() {
   const [gap, setGap] = useState(4);
   const [indent, setIndent] = useState(0);
   return (
-    <Stage title="Layout" note="Hover over a block or focus a control inside it to reveal its time. The side column always stays on the left." head={
+    <Stage title="Layout" note="Times appear at turn starts, after pauses and on new days. Choose Every block to show more times." head={
       <div className="layout-controls">
         <label><input type="checkbox" checked={fullWidth} onChange={(event) => setFullWidth(event.target.checked)} />Full row background</label>
         <label>Timestamps<select value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
@@ -336,9 +336,9 @@ function ThemeDemo() {
   );
 }
 
-function PlainButton({ children, onClick, disabled, title, className, variant, size, ...rest }: QuasselButtonProps) {
+function PlainButton({ children, title: _title, className, variant, size, ...rest }: QuasselButtonProps) {
   return (
-    <button {...rest} className={`plain-button ${variant ?? "default"} ${size?.startsWith("icon") ? "icon" : ""} ${className ?? ""}`} disabled={disabled} onClick={onClick} title={title} type="button">
+    <button {...rest} className={`plain-button ${variant ?? "default"} ${size?.startsWith("icon") ? "icon" : ""} ${className ?? ""}`} type="button">
       {children}
     </button>
   );

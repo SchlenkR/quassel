@@ -11,12 +11,11 @@ export function StopGlyph({ className, ...props }: Omit<ComponentProps<typeof Sq
 
 const stopButtonClass = "qsl:text-destructive qsl:hover:bg-destructive/10 qsl:hover:text-destructive qsl:dark:hover:bg-destructive/20";
 
-/** Every stop button looks the same: the glyph as icon, the word in the tooltip, red at rest and on hover. */
-export function StopButton({ label, busy = false, className, title, ...props }: Omit<ComponentProps<typeof Button>, "children" | "variant"> & {
+export function StopButton({ label, busy = false, className, ...props }: Omit<ComponentProps<typeof Button>, "children" | "variant" | "title"> & {
   label: string;
   busy?: boolean;
 }) {
-  return <Button aria-busy={busy || undefined} aria-label={label} className={cn(stopButtonClass, className)} title={title ?? label} variant="ghost" {...props}>
+  return <Button aria-busy={busy || undefined} aria-label={label} className={cn(stopButtonClass, className)} variant="ghost" {...props}>
     {busy ? <Spinner /> : <StopGlyph />}
   </Button>;
 }

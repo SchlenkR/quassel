@@ -40,7 +40,7 @@ export function MessageActions({ message, options, texts, contentRef, side = mes
         const copied = ["copy", "copy-formatted"].includes(item.id) && lastAction === item.id && action.status === "done";
         const label = copied ? texts.copied : item.label;
         return <Button aria-label={label} className={cn("qsl:text-inherit", item.icon && "qsl:size-5")} disabled={item.disabled || action.status === "pending"}
-          key={item.id} size={item.icon ? "icon-xs" : "xs"} title={label} variant="ghost"
+          key={item.id} size={item.icon ? "icon-xs" : "xs"} variant="ghost"
           onClick={() => {
             setLastAction(item.id);
             void action.invoke(() => item.onClick(message), texts.actionFailed);

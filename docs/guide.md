@@ -239,11 +239,10 @@ pass the same options through `MarkdownCodeBlocks` and set `streaming` on `Markd
 
 With `showTimestamps`, the transcript shows the first valid `Message.at` of each turn, the
 first time on a new day and the first time after a pause of at least five minutes between
-consecutive dated entries. Even a hidden time resets the pause timer. Entries without a valid
-time are skipped when measuring pauses.
+consecutive dated entries. Each valid date resets the pause timer, even when the entry
+has no visible timestamp. Only visible times get a `time` element.
 A user message starts a turn. A transcript can also start without a prompt, and a system
-message following an answer or action starts an automatic turn. Other times stay in the
-DOM as `time` elements and appear on hover or focus within the block without extra tab stops.
+message following an answer or action starts an automatic turn.
 Missing or invalid times reserve no space. Multi-party messages keep their own header time.
 
 Configure these defaults through `timestampOptions`.
@@ -392,8 +391,8 @@ with collapsed, expanded or non-expandable groups. `stepGroupErrorOne` and `step
 override the singular and plural labels; both are optional for existing `ChatTexts` objects.
 
 Single-line steps reserve up to 60% of the label for a filename of at most 48 characters.
-URLs and labels with spaces in the last path segment truncate at the end. The full label is available on
-hover and in the detail popover. A failed row ends with `texts.stepError` (default "Error").
+URLs and labels with spaces in the last path segment truncate at the end. The detail popover
+shows the full label. A failed row ends with `texts.stepError` (default "Error").
 
 The active step shows its elapsed time since `Message.at` once `toolElapsedThreshold`
 (default 3 s) has passed. Below one minute the format comes from `texts.toolElapsedSeconds`
@@ -559,9 +558,11 @@ errors or cancellation through the same region: one shared, hidden `role="status
 }
 ```
 
-Attachments come in through the button, by dropping or by pasting; at most 8 files and 20 MiB. A
-failed `onSend` restores the draft or offers it for insertion. Below a width of 480px, actions
-with an icon collapse their label.
+Attach up to 8 files totaling 20 MiB with the button, drag and drop or paste.
+`texts.attachFilesHint` supplies the button's `aria-description` with the file limits.
+A failed `onSend` restores the draft or offers it for insertion. Below a width of 480px,
+actions with an icon collapse their label. `ToolbarAction.title` supplies the accessible
+name when `label` is absent and has no visible effect.
 
 For host-managed files, use `attachments={false} allowEmptySend={files.length > 0}`.
 The send button and configured keyboard shortcut call `onSend("")` for an empty or
@@ -630,9 +631,10 @@ interface ChatMicrophone {
 
 The host requests microphone permission, captures audio, computes `level` and transcribes.
 Quassel never opens the microphone. The level is clamped to 0-1; non-finite values become 0.
-`label` overrides the idle microphone name. All other voice labels and tooltips come from
-`texts`: `microphone`, `microphoneHint`, `microphonePreparing`, `microphoneRecording` and
-`microphoneTranscribing`, included in `englishTexts` and `germanTexts`.
+`label` overrides the idle microphone name. `englishTexts` and `germanTexts` include
+`microphone`, `microphonePreparing`, `microphoneRecording` and `microphoneTranscribing`.
+`texts.microphoneHint` supplies the idle button's `aria-description`. Both this hint
+and `texts.attachFilesHint` are available to screen readers and have no visible effect.
 
 Primary pointer presses use pointer capture; Space and Enter emit equivalent start/end pairs
 and ignore repeats. `timeStamp` is the event timestamp in milliseconds, so the host can measure
@@ -780,7 +782,8 @@ are pixels and strings are CSS lengths.
 | `--qsl-chat-horizontal-padding` | `horizontalPadding` | 12px, 8px below 360px of chat width |
 | `--qsl-timestamp-gap` | `timestampOptions.gap` | 4px |
 | `--qsl-timestamp-indent` | `timestampOptions.indent` | 0px |
-| `--qsl-line-height` | shared line height | 1.4 |
+| `--qsl-line-height` | plain text and controls | 1.4 |
+| `--qsl-markdown-line-height` | Markdown body text | 1.6 |
 | `--qsl-small-scale` | secondary text relative to the base | 1 |
 | `--qsl-wave-base` | running text | 90% `--qsl-muted-foreground`, 10% `--qsl-background` |
 | `--qsl-wave-highlight` | moving highlight | 35% `--qsl-foreground`, 65% `CanvasText` |
@@ -823,13 +826,15 @@ the base size (default 13px). Any CSS length works. Set `1em` to inherit the sur
 }
 ```
 
-Set `--qsl-line-height` for the shared line height and `--qsl-small-scale` for secondary text.
+Set `--qsl-line-height` for plain text and controls, `--qsl-markdown-line-height` for
+Markdown body text and `--qsl-small-scale` for the size of secondary text.
 The defaults are shown below.
 
 | Content | Size relative to base | Line height |
 |---|---|---|
-| Messages, composer, action cards, options, text buttons | 1 | 1.4 |
+| Plain text, composer, action cards, options, text buttons | 1 | 1.4 |
 | Steps, timestamps, chips, tool arguments and results, labels, badges, notices | 1 | 1.4 |
+| Markdown body text | 1 | 1.6 |
 | Markdown h1 | 1.65 | 1.35 |
 | Markdown h2 | 1.35 | 1.35 |
 | Markdown h3 | 1.15 | 1.35 |
@@ -858,8 +863,10 @@ import "@schlenkr/quassel/chat.css";
 
 Set `--qsl-heading-accent: currentColor` for neutral second-level headings.
 Headings in colored bubbles inherit the text color. Only an explicit Markdown divider draws
-a horizontal rule. Paragraphs are 8px apart at the default size. Lists following a paragraph
-start 4px below it. These distances scale with the base size.
+a horizontal rule. At the default size, paragraphs and other blocks are 12px apart.
+Lists following a paragraph and nested lists start 8px below the preceding text.
+List items are 8px apart, or 12px when either item contains multiple paragraphs.
+These distances scale with the base size.
 
 Tables use the available width and scroll horizontally within their own block if needed.
 Markdown column alignment takes precedence. Columns with only numeric body cells align
@@ -962,12 +969,16 @@ host's own popovers. The built-in popover carries `data-quassel-popover` (plus
 
 | Slot | Props (`Quassel...Props`) |
 |---|---|
-| `Button` | `variant` (default, outline, secondary, ghost, destructive, link), `size` (default, xs, sm, lg, icon, icon-xs, icon-sm, icon-lg), `className`, `disabled`, `title`, `aria-label`, `aria-pressed`, `onClick`, `children` |
-| `Toggle` | `variant`, `size`, `className`, `disabled`, `title`, `pressed`, `onPressedChange`, `children` |
+| `Button` | `variant` (default, outline, secondary, ghost, destructive, link), `size` (default, xs, sm, lg, icon, icon-xs, icon-sm, icon-lg), `className`, `disabled`, `aria-label`, `aria-description`, `aria-pressed`, `onClick`, `children` |
+| `Toggle` | `variant`, `size`, `className`, `disabled`, `aria-label`, `pressed`, `onPressedChange`, `children` |
 | `Card` | `size` (default, sm), `className`, `children` |
-| `StopButton` | `label`, `busy`, `size`, `className`, `disabled`, `title`, `onClick` |
+| `StopButton` | `label`, `busy`, `size`, `className`, `disabled`, `onClick` |
 | `Popover` | `open`, `onOpenChange`, `children` |
 | `PopoverContent` | `anchor` (virtual element with `getBoundingClientRect`), `align`, `side`, `sideOffset`, `collisionPadding`, `className`, `style` (carries `--qsl-base`), `aria-label`, `portalContainer` (resolved target or `undefined` for `document.body`), `children` |
+
+Quassel renders no tooltips. The `Button`, `Toggle` and `StopButton` slot types still accept
+`title` for compatibility. Quassel never passes it to slots, and the built-in controls ignore
+it. Forward `aria-label` and `aria-description` to the underlying control when provided.
 
 `className` contains quassel's own layout classes (e.g. the position of a button); a slot should
 keep them. A custom `PopoverContent` should pass `portalContainer` to its portal, apply `style` to

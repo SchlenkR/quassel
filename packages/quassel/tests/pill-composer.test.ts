@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { act, createElement, createRef } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { ChatInputToolbar, germanTexts, type ChatAttachmentInput, type ChatInputHandle, type ChatMicrophone, type MicrophonePress } from "../src/index";
+import { ChatInputToolbar, defaultComponents, germanTexts, type ChatAttachmentInput, type ChatInputHandle, type ChatMicrophone, type MicrophonePress } from "../src/index";
 
 let root: Root;
 let container: HTMLElement;
@@ -70,7 +70,7 @@ test("one primary button morphs between microphone, send, stop and steering with
   changeDraft("Steer the current turn");
   assert.equal(state(), "send");
   assert.equal(primary().getAttribute("aria-label"), germanTexts.sendIntoRun);
-  assert.equal(primary().title, germanTexts.sendIntoRun);
+  assert.equal(primary().hasAttribute("title"), false);
   await click();
   assert.equal(sent[1].text, "Steer the current turn");
   assert.equal(state(), "stop");
@@ -267,15 +267,16 @@ test("keyboard presses support hold and latch, ignore repeat and suppress the sy
   assert.deepEqual(presses.map(({ kind }) => kind), ["start", "end", "start", "end"]);
 });
 
-test("assistive activation emits a virtual press pair and uses translated names and tooltips", async () => {
+test("assistive activation emits a virtual press pair and uses translated names and descriptions", async () => {
   render({ microphone: { ...microphone(), label: "Dictate" }, texts: { microphoneHint: "Hold or click", microphoneRecording: "Finish voice" } });
   assert.equal(primary().getAttribute("aria-label"), "Dictate");
-  assert.equal(primary().title, "Hold or click");
+  assert.equal(primary().getAttribute("aria-description"), "Hold or click");
+  assert.equal(primary().hasAttribute("title"), false);
   await click();
   assert.deepEqual(presses.map(({ kind, press }) => [kind, press?.source]), [["start", "virtual"], ["end", "virtual"]]);
   render({ microphone: microphone("recording"), texts: { microphoneRecording: "Finish voice" } });
   assert.equal(primary().getAttribute("aria-label"), "Finish voice");
-  assert.equal(primary().title, "Finish voice");
+  assert.equal(primary().getAttribute("aria-description"), null);
   assert.equal(primary().getAttribute("aria-pressed"), "true");
 });
 
@@ -337,6 +338,27 @@ test("replacement content preserves the hidden draft, restores it and cannot sub
   assert.equal(sent[0].text, "Unsaved draft");
 });
 
+test("toolbar actions use titles only as fallback names", () => {
+  render({ actions: [
+    { title: "Menu", icon: "M", onClick: () => {} },
+    { title: "Toggle tools", label: "Tools", active: true, onClick: () => {} },
+  ] });
+  const buttons = container.querySelectorAll("[data-input=left] button");
+  assert.deepEqual([...buttons].map((button) => button.getAttribute("aria-label")), ["Menu", "Tools"]);
+  assert.equal(container.querySelector("[title]"), null);
+});
+
+test("built-in controls ignore legacy title props", () => {
+  const { Button, Toggle, StopButton } = defaultComponents;
+  act(() => root.render(createElement("div", null,
+    createElement(Button, { title: "Hint", "aria-label": "Send" }),
+    createElement(Toggle, { title: "Hint", "aria-label": "Details" }),
+    createElement(StopButton, { title: "Hint", label: "Stop" }),
+  )));
+  assert.deepEqual([...container.querySelectorAll("button")].map((button) => button.getAttribute("aria-label")), ["Send", "Details", "Stop"]);
+  assert.equal(container.querySelector("[title]"), null);
+});
+
 test("left and right host slots surround the input and attachments stay before the primary action", () => {
   render({
     attachments: true,
@@ -346,7 +368,10 @@ test("left and right host slots surround the input and attachments stay before t
   const row = container.querySelector("[data-input=pill]")!;
   assert.deepEqual([...row.children].map((child) => child.getAttribute("data-input") ?? child.tagName), ["left", "TEXTAREA", "right", "BUTTON"]);
   assert.equal(row.lastElementChild, primary());
-  assert.equal(container.querySelector("[data-input=right]")?.lastElementChild?.getAttribute("aria-label"), germanTexts.attachFiles);
+  const attach = container.querySelector("[data-input=right]")!.lastElementChild!;
+  assert.equal(attach.getAttribute("aria-label"), germanTexts.attachFiles);
+  assert.equal(attach.getAttribute("aria-description"), germanTexts.attachFilesHint.replace("{count}", "8").replace("{size}", "20 MiB"));
+  assert.equal(row.querySelector("[title]"), null);
 });
 
 test("button, drop and paste accept attachment-only sends and respect attachments=false", async () => {

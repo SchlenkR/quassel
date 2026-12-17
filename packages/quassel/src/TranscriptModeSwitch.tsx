@@ -12,10 +12,10 @@ export function TranscriptModeSwitch({ mode, onChange, texts, className }: {
   const labels = { ...defaultTexts, ...texts };
   const { Button } = useQuasselComponents();
   const latest = mode === "latest";
-  const title = latest ? labels.showAllMessages : labels.showLatestExchange;
+  const label = latest ? labels.showAllMessages : labels.showLatestExchange;
   return (
-    <Button aria-label={title} aria-pressed={latest} className={className}
-      onClick={() => onChange(latest ? "all" : "latest")} size="icon-sm" title={title} variant="ghost">
+    <Button aria-label={label} aria-pressed={latest} className={className}
+      onClick={() => onChange(latest ? "all" : "latest")} size="icon-sm" variant="ghost">
       {latest ? <MessageSquareIcon /> : <MessagesSquareIcon />}
     </Button>
   );

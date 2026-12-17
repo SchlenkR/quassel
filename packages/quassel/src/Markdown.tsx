@@ -139,7 +139,7 @@ function CodeBlock({ children }: { children?: ReactNode }) {
   if (!options?.showCopyButton) return block;
   return <div className="qsl:relative" data-quassel-code="">
     {block}
-    <Button aria-label={label} className="qsl:absolute qsl:top-1 qsl:right-1 qsl:bg-secondary" disabled={action.status === "pending"} size="icon-sm" title={label} variant="ghost"
+    <Button aria-label={label} className="qsl:absolute qsl:top-1 qsl:right-1 qsl:bg-secondary" disabled={action.status === "pending"} size="icon-sm" variant="ghost"
       onClick={() => { void action.invoke(() => copyChatText(code.current?.textContent ?? "", texts.clipboardUnavailable), texts.actionFailed); }}>
       {action.status === "done" ? <CheckIcon /> : <CopyIcon />}
     </Button>

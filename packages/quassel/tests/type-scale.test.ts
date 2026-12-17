@@ -51,11 +51,11 @@ test("tool arguments and results stay monospace", () => {
   });
 });
 
-test("the built stylesheet defaults to a shared size and line height with an adjustable secondary scale", () => {
+test("the built stylesheet defaults to a shared size with adjustable secondary text and Markdown line height", () => {
   const css = readFileSync(new URL("../build/chat.css", import.meta.url), "utf8");
   const allowed = {
     "font-size": new Set(["var(--qsl-font-size, 13px)", "var(--qsl-base)", "calc(var(--qsl-base) * var(--qsl-small-scale, 1))", "calc(var(--qsl-base) * 1.65)", "calc(var(--qsl-base) * 1.35)", "calc(var(--qsl-base) * 1.15)", "0.9em", "inherit"]),
-    "line-height": new Set(["var(--qsl-line-height, 1.4)", "1.35", "inherit"]),
+    "line-height": new Set(["var(--qsl-line-height, 1.4)", "var(--qsl-markdown-line-height, 1.6)", "1.35", "inherit"]),
   };
   for (const property of ["font-size", "line-height"] as const) {
     const declarations = [...css.matchAll(new RegExp(`(?:^|[;{\\s])${property}:\\s*([^;{}]+);`, "gm"))];

@@ -315,52 +315,6 @@
 }
 
 @layer components {
-    [data-quassel-transcript] time[data-timestamp="reveal"] {
-        position: absolute;
-        inset-inline-end: var(--qsl-timestamp-indent, 0px);
-        bottom: 100%;
-        z-index: 2;
-        opacity: 0;
-        pointer-events: none;
-        user-select: none;
-        white-space: nowrap;
-        background: var(--qsl-background);
-        box-shadow: 0 0 0 1px var(--qsl-border-soft);
-        border-radius: 4px;
-        padding: 2px 6px;
-
-        @media (prefers-reduced-motion: no-preference) {
-            transition: opacity 120ms ease;
-        }
-    }
-
-    [data-quassel-transcript] :is([data-step="row"], [data-step="line"], [data-chat="answer-part"]):has(time[data-timestamp]) {
-        position: relative;
-    }
-
-    [data-quassel-transcript] [data-timestamp-align="start"] time[data-timestamp="reveal"] {
-        inset-inline: var(--qsl-timestamp-indent, 0px) auto;
-    }
-
-    [data-quassel-transcript] [data-timestamp-position="above"] > time[data-timestamp="reveal"] {
-        inset-inline: auto;
-    }
-
-    [data-quassel-transcript] [data-timestamp-position="aside"] > time[data-timestamp="reveal"] {
-        position: relative;
-        inset: auto;
-        padding: 0;
-        white-space: normal;
-    }
-
-    [data-quassel-transcript] :is(:hover, :focus-within) > time[data-timestamp="reveal"] {
-        opacity: 1;
-    }
-
-    [data-quassel-transcript] [data-chat-block]:has(:is(:hover, :focus-within) > time[data-timestamp]) > time[data-timestamp="reveal"] {
-        opacity: 0;
-    }
-
     /* Hidden controls must not reserve a row between messages. */
     @media (hover: hover) {
         [data-quassel-transcript] :is([data-chat-block="answer"], [data-chat-block="user"]) [data-chat="message-actions"] {
@@ -392,6 +346,7 @@
     [data-quassel-markdown] {
         --qsl-md-unit: calc(var(--qsl-base) / 13);
         min-width: 0;
+        line-height: var(--qsl-markdown-line-height, 1.6);
         overflow-wrap: anywhere;
         white-space: normal;
     }
@@ -434,7 +389,7 @@
     }
 
     [data-quassel-markdown] :where(p, ul, ol, blockquote, pre, [data-quassel-code], [data-quassel-table]) {
-        margin-top: calc(8 * var(--qsl-md-unit));
+        margin-top: calc(12 * var(--qsl-md-unit));
     }
 
     [data-quassel-markdown] :where(h1, h2, h3, h4, h5, h6) + p,
@@ -465,12 +420,12 @@
     [data-quassel-markdown] p + :where(ul, ol),
     [data-quassel-markdown] li > :where(ul, ol),
     [data-quassel-markdown] li + li {
-        margin-top: calc(4 * var(--qsl-md-unit));
+        margin-top: calc(8 * var(--qsl-md-unit));
     }
 
     [data-quassel-markdown] li + li:has(> p ~ p),
     [data-quassel-markdown] li:has(> p ~ p) + li {
-        margin-top: calc(8 * var(--qsl-md-unit));
+        margin-top: calc(12 * var(--qsl-md-unit));
     }
 
     [data-quassel-markdown] code {

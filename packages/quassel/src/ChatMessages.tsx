@@ -798,7 +798,10 @@ function StepRow({
   );
 }
 
+const StepSeparator = () => <><span aria-hidden className="qsl:mx-2 qsl:inline-block qsl:size-[3px] qsl:flex-none qsl:self-center qsl:rounded-full qsl:bg-muted-foreground qsl:opacity-60" /><span className="qsl:sr-only">, </span></>;
+
 /** Consecutive steps behind a header line; expanded, they stand below it as single-line rows. */
+
 function StepGroup({
   times,
   messages,
@@ -843,13 +846,13 @@ function StepGroup({
     <>
       <LayersIcon className={errorCount > 0 ? rowErrorIconClasses : rowIconClasses} size={12} />
       <span className="qsl:flex qsl:min-w-0 qsl:items-baseline qsl:whitespace-nowrap">
-        <span className="qsl:flex-none">
+        <span className="qsl:flex qsl:flex-none qsl:items-baseline">
           {count}
-          {errorCount > 0 && <span className="qsl:text-destructive" data-step="errors">{`, ${errorLabel}`}</span>}
+          {errorCount > 0 && <><StepSeparator /><span className="qsl:text-destructive" data-step="errors">{errorLabel}</span></>}
         </span>
         {headerStep && runningLabel && (
           <span className="qsl:flex qsl:min-w-0 qsl:items-baseline qsl:text-wave">
-            <span className="qsl:flex-none qsl:whitespace-pre">{", "}</span>
+            <StepSeparator />
             <StepLabel label={runningLabel} />
             <span className="qsl:flex-none qsl:whitespace-pre"> ...</span>
             <ToolElapsed after={elapsedAfter} message={headerStep} texts={texts} />

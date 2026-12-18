@@ -110,7 +110,10 @@ function footerStates(messages: readonly Message[], running: boolean): Map<Messa
       answer = undefined;
     }
     if (message.role === "user") states.set(message, "hover");
-    else if (isAnswer(message)) answer = message;
+    else if (isAnswer(message)) {
+      if (answer && answer.sender !== message.sender) states.set(answer, "hover");
+      answer = message;
+    }
     previous = message;
   }
   if (answer && !running) states.set(answer, "hover");

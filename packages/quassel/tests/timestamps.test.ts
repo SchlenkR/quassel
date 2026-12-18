@@ -64,6 +64,12 @@ test("a running turn reserves the row below its trailing answer and leaves the p
   assert.deepEqual(rows().map(([state]) => state), ["hover", "pinned", "pinned"]);
 });
 
+test("bubbles of several senders each keep their own time below", () => {
+  const from = (sender: string, clock: string): Message => ({ ...entry("assistant", clock), sender });
+  render([from("Ada", "12:00"), from("Ada", "12:01"), from("Grace", "12:02")], { position: undefined }, { bubbleOptions: { variant: "bubbles" } });
+  assert.deepEqual(rows(), [["hover", "12:01"], ["pinned", "12:02"]]);
+});
+
 test("rows below ignore pauses, skip missing times and need showTimestamps", () => {
   render([prompt, entry("thinking", "12:01"), entry("thinking", "12:20"), { ...answer, at: undefined }], { position: undefined }, { detailMode: "grouped" });
   assert.equal(container.querySelectorAll("[data-step=group]").length, 1);

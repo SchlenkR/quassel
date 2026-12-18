@@ -238,7 +238,7 @@ pass the same options through `MarkdownCodeBlocks` and set `streaming` on `Markd
 ```
 
 With `showTimestamps`, a row with the message actions and the time sits below each user message
-and below the last answer of a turn. The rows of the newest user message and the newest answer
+and below the last answer of a turn. Each sender of a turn has their own last answer. The rows of the newest user message and the newest answer
 stay visible. All others keep their space and appear on hover or focus, so the layout never moves.
 While a turn runs, its trailing answer only reserves the row. Earlier answers of a turn have no row.
 

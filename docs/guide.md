@@ -152,7 +152,7 @@ dock appears, grows or disappears. It is filled by `ChatMessages` (see actions);
   className?: string;
   nodeRef?: Ref<HTMLDivElement>;
   maxWidth?: CSSProperties["maxWidth"];            // content width for transcript and composer
-  horizontalPadding?: CSSProperties["paddingInline"]; // 12px, 8px below 360px
+  horizontalPadding?: CSSProperties["paddingInline"]; // 8px, 6px below 360px
   appearance?: ChatAppearance;
   scrollOnSend?: boolean;               // default false; true jumps to the end after a successful send
 }
@@ -237,7 +237,12 @@ pass the same options through `MarkdownCodeBlocks` and set `streaming` on `Markd
 } }} />
 ```
 
-With `showTimestamps`, the transcript shows the first valid `Message.at` of each turn, the
+With `showTimestamps`, a row with the message actions and the time sits below each user message
+and below the last answer of a turn. The rows of the newest user message and the newest answer
+stay visible. All others keep their space and appear on hover or focus, so the layout never moves.
+While a turn runs, its trailing answer only reserves the row. Earlier answers of a turn have no row.
+
+With `position: "above"` or `"aside"`, the transcript shows the first valid `Message.at` of each turn, the
 first time on a new day and the first time after a pause of at least five minutes between
 consecutive dated entries. Each valid date resets the pause timer, even when the entry
 has no visible timestamp. Only visible times get a `time` element.
@@ -247,6 +252,7 @@ Missing or invalid times reserve no space. Multi-party messages keep their own h
 
 Configure these defaults through `timestampOptions`.
 
+- `position` defaults to `"below"`. `show` and `pauseAfter` apply to the other positions only.
 - `show` defaults to `"turns"`. Set `pauseAfter` in milliseconds (default `300000`).
   Use `show: "all"` for one visible time per block, including grouped steps and answers.
 - `position: "above"` places the time above the block. `align` can be `"end"` (default),
@@ -258,16 +264,16 @@ Configure these defaults through `timestampOptions`.
 - `format` accepts `"time"`, `"date-time"` or `"relative"`. `locale` and `timeZone` control
   formatting. Day changes use the same time zone. `showDaySeparators` adds a centered date
   between two lines even when times are off. The divider uses the turn gap before it (16px)
-  and the message gap after it (8px). Use `dayLabel(date)` to customize the label.
+  and the message gap after it (12px). Use `dayLabel(date)` to customize the label.
 
 For the previous side column use `{ position: "aside", show: "all", gap: 8 }`.
-For the previous placement above messages use `{ align: "message", show: "all" }`.
+For the previous placement above messages use `{ position: "above", align: "message", show: "all" }`.
 
 Assistant texts that follow each other without a visible step between them read as one answer
 with one actions row below the last part. Copy takes all parts joined by a blank line.
 The parts sit in `data-chat="answer-part"` inside the answer. `--qsl-chat-answer-part-gap`
 (default `8px`) sets the space between them. A visible step, a user message, a day separator
-or a new timestamp after a pause in `"turns"` mode starts a new answer.
+or, above and aside, a new timestamp after a pause in `"turns"` mode starts a new answer.
 
 `bubbleOptions.userBackgroundFullWidth` defaults to `false` so the background fits the
 content. Set it to `true` for a background across the available message row. The content
@@ -771,27 +777,28 @@ are pixels and strings are CSS lengths.
 
 | CSS variable | Option or use | Default |
 |---|---|---|
-| `--qsl-chat-message-gap` | `appearance.messageGap` between blocks and after day dividers | 8px |
+| `--qsl-chat-message-gap` | `appearance.messageGap` between blocks and after day dividers | 12px |
 | `--qsl-chat-dense-message-gap` | `appearance.denseMessageGap` between step blocks | 4px |
-| `--qsl-chat-result-gap` | `appearance.resultGap` from steps or a turn summary to the answer | 4px |
+| `--qsl-chat-result-gap` | `appearance.resultGap` from steps or a turn summary to the answer | `--qsl-chat-message-gap` |
 | `--qsl-chat-turn-gap` | `appearance.turnGap` before a new user prompt or day divider | 16px |
 | `--qsl-chat-answer-part-gap` | `appearance.answerPartGap` within one answer | 8px |
 | `--qsl-tool-group-gap` | `appearance.toolGroupGap` within an expanded group | 4px |
 | `--qsl-tool-row-padding` | `appearance.toolRowPadding` inside a step row | 1px |
 | `--qsl-chat-content-max-width` | `maxWidth` | none |
-| `--qsl-chat-horizontal-padding` | `horizontalPadding` | 12px, 8px below 360px of chat width |
+| `--qsl-chat-horizontal-padding` | `horizontalPadding` | 8px, 6px below 360px of chat width |
 | `--qsl-timestamp-gap` | `timestampOptions.gap` | 4px |
 | `--qsl-timestamp-indent` | `timestampOptions.indent` | 0px |
 | `--qsl-line-height` | plain text and controls | 1.4 |
-| `--qsl-markdown-line-height` | Markdown body text | 1.6 |
+| `--qsl-markdown-line-height` | Markdown body text | 1.5 |
 | `--qsl-small-scale` | secondary text relative to the base | 1 |
+| `--qsl-timestamp-scale` | times relative to the base | 0.85 |
 | `--qsl-wave-base` | running text | 90% `--qsl-muted-foreground`, 10% `--qsl-background` |
 | `--qsl-wave-highlight` | moving highlight | 35% `--qsl-foreground`, 65% `CanvasText` |
 | `--qsl-wave-duration` | time per pass | 1.4s |
 
 The first block has no preceding gap. A visible time belongs to its block, so the block gap
 comes before the time and only `timestampOptions.gap` separates it from the content.
-The narrower inset recovers 8px of reading width in small side panels. Explicit padding
+The narrower inset recovers 4px of reading width in small side panels. Explicit padding
 applies at all widths. Other controls use the compact `--qsl-spacing` unit (0.235rem).
 
 Every variable takes effect from the element it is set on, the radii too: "not set" means
@@ -833,8 +840,9 @@ The defaults are shown below.
 | Content | Size relative to base | Line height |
 |---|---|---|
 | Plain text, composer, action cards, options, text buttons | 1 | 1.4 |
-| Steps, timestamps, chips, tool arguments and results, labels, badges, notices | 1 | 1.4 |
-| Markdown body text | 1 | 1.6 |
+| Timestamps | 0.85 | 1.4 |
+| Steps, chips, tool arguments and results, labels, badges, notices | 1 | 1.4 |
+| Markdown body text | 1 | 1.5 |
 | Markdown h1 | 1.65 | 1.35 |
 | Markdown h2 | 1.35 | 1.35 |
 | Markdown h3 | 1.15 | 1.35 |
@@ -863,9 +871,9 @@ import "@schlenkr/quassel/chat.css";
 
 Set `--qsl-heading-accent: currentColor` for neutral second-level headings.
 Headings in colored bubbles inherit the text color. Only an explicit Markdown divider draws
-a horizontal rule. At the default size, paragraphs and other blocks are 12px apart.
-Lists following a paragraph and nested lists start 8px below the preceding text.
-List items are 8px apart, or 12px when either item contains multiple paragraphs.
+a horizontal rule. At the default size, paragraphs and other blocks are 8px apart.
+Lists following a paragraph and nested lists start 6px below the preceding text.
+List items are 6px apart, or 8px when either item contains multiple paragraphs.
 These distances scale with the base size.
 
 Tables use the available width and scroll horizontally within their own block if needed.
@@ -892,8 +900,8 @@ The new defaults apply as soon as the package and stylesheet are updated togethe
   `appearance={{ messageGap: 10, denseMessageGap: 3, answerPartGap: "0.75em" }}`
   for the previous general, step and answer part gaps.
 - Enable `showTimestamps` and pass `timestampOptions={{ position: "aside", show: "all", gap: 8 }}`
-  for a time beside every block. Use `{ align: "message", show: "all" }` for the previous
-  above layout. Missing times no longer reserve a column.
+  for a time beside every block. Use `{ position: "above", align: "message", show: "all" }`
+  for the previous above layout. Missing times no longer reserve a column.
 - The active step, streaming text or waiting line now signals work. Import `WorkingScenes`
   and pass `working={<WorkingScenes />}` to bring back the animated scenes throughout a run.
 - The red system edge has been removed. Set `tone: "error"` on failures, including replayed

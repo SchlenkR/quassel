@@ -12,13 +12,15 @@ export interface ChatAppearance {
 }
 
 export interface TimestampOptions {
-  position?: "above" | "aside";
-  /** Above only. The aside column always stays at the start. */
+  /** Default "below": one row under each user message and under the last answer of a turn, shown for the newest ones and on hover. */
+  position?: "below" | "above" | "aside";
+  /** Below and above. The aside column always stays at the start. */
   align?: "start" | "end" | "message";
   gap?: number | string;
   indent?: number | string;
+  /** Above and aside only. */
   show?: "all" | "turns";
-  /** Minimum pause between consecutive dated entries in milliseconds, default 5 minutes. */
+  /** Above and aside only. Minimum pause between consecutive dated entries in milliseconds, default 5 minutes. */
   pauseAfter?: number;
   format?: "time" | "date-time" | "relative";
   locale?: string;

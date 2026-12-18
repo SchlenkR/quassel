@@ -13,9 +13,9 @@ import { attachmentDownloadUrl, formatAttachmentSize } from "./attachments";
 import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CircleAlertIcon, LayersIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
 import { appearanceStyle, timestampStyle, type ChatAppearance, type TimestampOptions, type CodeBlockOptions, type BubbleOptions, type MessageActionsOptions, type ToolDescription } from "./options";
 import { StepIcon } from "./StepIcon";
-import { createTimeline, messageDate, type Timestamp } from "./timestamps";
+import { clockFormatter, createTimeline, messageDate, type Timestamp } from "./timestamps";
 import { formatElapsed, useElapsed } from "./elapsed";
-import { MessageActions } from "./MessageActions";
+import { MessageActions, type FooterState, type MessageFooter } from "./MessageActions";
 import { ChatSendContext } from "./ChatSendContext";
 import { ChatActionDock } from "./ChatActionDock";
 import { announce as announceText } from "./announce";
@@ -26,12 +26,13 @@ type BlockKind = "user" | "step" | "answer" | "system" | "action" | "working" | 
 function blockSpacing(previous: BlockKind | undefined, current: BlockKind) {
   if (!previous || current === "continuation") return;
   if (current === "day" || (current === "user" && previous !== "day" && previous !== "divider" && previous !== "before")) return "qsl:mt-[var(--qsl-chat-turn-gap,16px)]";
-  if (previous === "step" && current === "step") return "qsl:mt-[var(--qsl-chat-dense-message-gap,4px)]";
-  if (previous === "step" && current === "answer") return "qsl:mt-[var(--qsl-chat-result-gap,4px)]";
-  return "qsl:mt-[var(--qsl-chat-message-gap,8px)]";
+  const step = current === "step" || current === "working";
+  if (previous === "step" && step) return "qsl:mt-[var(--qsl-chat-dense-message-gap,4px)]";
+  if (previous === "step" && current === "answer") return "qsl:mt-[var(--qsl-chat-result-gap,var(--qsl-chat-message-gap,12px))]";
+  return "qsl:mt-[var(--qsl-chat-message-gap,12px)]";
 }
 
-const timeClasses = "qsl:flex-none qsl:text-small qsl:tabular-nums qsl:text-muted-foreground";
+const timeClasses = "qsl:flex-none qsl:text-timestamp qsl:tabular-nums qsl:text-muted-foreground";
 
 const traceClasses = "qsl:flex qsl:min-h-[24px] qsl:w-full qsl:gap-[8px] qsl:py-[var(--qsl-tool-row-padding,1px)] qsl:text-left qsl:text-small qsl:tabular-nums qsl:text-muted-foreground";
 const traceButtonClasses = "qsl:-ml-[4px] qsl:w-[calc(100%_+_4px)] qsl:cursor-pointer qsl:pl-[4px] qsl:rounded-md qsl:pr-2 qsl:transition-colors qsl:hover:bg-secondary qsl:hover:text-foreground qsl:focus-visible:bg-secondary qsl:focus-visible:text-foreground qsl:focus-visible:outline-none";
@@ -97,6 +98,29 @@ type DescribeTool = (tool: ToolInfo) => ToolDescription | undefined;
 const describeStep = (message: Message, describeTool: DescribeTool | undefined) => message.tool ? describeTool?.(message.tool) : undefined;
 
 const isAnswer = (message: Message) => message.role === "assistant" && !message.tool && (message.text.trim() !== "" || !!message.attachments?.length);
+
+/** The row below a user message and below the last answer of a turn; a running turn only reserves its space. */
+function footerStates(messages: readonly Message[], running: boolean): Map<Message, FooterState> {
+  const states = new Map<Message, FooterState>();
+  let answer: Message | undefined;
+  let previous: Message | undefined;
+  for (const message of messages) {
+    if (answer && (message.role === "user" || (message.role === "system" && previous === answer))) {
+      states.set(answer, "hover");
+      answer = undefined;
+    }
+    if (message.role === "user") states.set(message, "hover");
+    else if (isAnswer(message)) answer = message;
+    previous = message;
+  }
+  if (answer && !running) states.set(answer, "hover");
+  const shown = [...states.keys()].reverse();
+  for (const newest of [shown.find((message) => message.role === "user"), shown.find(isAnswer)]) {
+    if (newest) states.set(newest, "pinned");
+  }
+  if (answer && running && answer === previous) states.set(answer, "reserved");
+  return states;
+}
 
 /**
  * The transcript: its own scroll container with autoscroll while you are at the bottom, and a
@@ -379,8 +403,22 @@ export function ChatMessages({
   let showWaiting = !active || !visible.includes(active);
   const blocks: ReactNode[] = [];
   let previous: BlockKind | undefined;
-  const nextTime = createTimeline(showTimestamps, timestampOptions, now);
-  const position = timestampOptions?.position ?? "above";
+  const position = timestampOptions?.position ?? "below";
+  const below = showTimestamps && position === "below" && !multiParty;
+  const nextTime = createTimeline(showTimestamps && !below, timestampOptions, now);
+  const footers = below ? footerStates(visible, running) : undefined;
+  const clock = below ? clockFormatter(timestampOptions ?? {}, now) : undefined;
+  const footerOf = (message: Message): MessageFooter | undefined => {
+    const state = footers?.get(message);
+    if (!state) return undefined;
+    const date = messageDate(message.at);
+    const align = timestampOptions?.align ?? "end";
+    return {
+      state,
+      time: date && clock ? { date, label: clock(date) } : undefined,
+      timeSide: align === "message" ? messageSide(message, bubbleOptions) : align,
+    };
+  };
   const align = timestampOptions?.align ?? "end";
   const pushBlock = (kind: BlockKind, key: string, content: ReactNode, time?: Timestamp, side: "start" | "end" = "start") => {
     if (isEmpty(content)) return;
@@ -464,6 +502,7 @@ export function ChatMessages({
       onDismissAction={onDismissAction}
       bubbleOptions={bubbleOptions}
       messageActions={messageActions}
+      footer={footerOf(message)}
     />,
     times.get(parts[0]),
     messageSide(message, bubbleOptions),
@@ -687,7 +726,7 @@ export function ChatMessages({
         </div>
       )}
       {dock && openActions.length > 0 && createPortal(
-        <div className="qsl:flex qsl:flex-col qsl:gap-[var(--qsl-chat-message-gap,8px)] qsl:text-body qsl:text-foreground" style={appearanceStyle(appearance)}>
+        <div className="qsl:flex qsl:flex-col qsl:gap-[var(--qsl-chat-message-gap,12px)] qsl:text-body qsl:text-foreground" style={appearanceStyle(appearance)}>
           {openActions.map((message) => (
             <div key={message.key}>
               <ActionContent action={message.action} onDismissAction={onDismissAction} renderAction={renderAction} text={message.text} texts={allTexts} />
@@ -1010,6 +1049,7 @@ function Bubble({
   onDismissAction,
   bubbleOptions,
   messageActions,
+  footer,
   parts = [message],
 }: {
   message: Message;
@@ -1028,6 +1068,7 @@ function Bubble({
   onDismissAction?: (actionId: string) => void;
   bubbleOptions?: BubbleOptions;
   messageActions?: MessageActionsOptions;
+  footer?: MessageFooter;
 }) {
   const textRef = useRef<HTMLDivElement>(null);
   const partsRef = useRef<HTMLDivElement>(null);
@@ -1121,13 +1162,13 @@ function Bubble({
         ))}
       </div>
       <MessageActions contentRef={partsRef} message={{ ...message, text: parts.map((part) => part.text.trim()).filter(Boolean).join("\n\n") }}
-        options={messageActions} side={side} texts={texts} />
+        options={messageActions} side={side} texts={texts} footer={footer} />
     </div>
   );
   if (!useBubble) return (
     <div data-chat-text-cursor={cursor} className="qsl:group/message qsl:relative qsl:w-full qsl:text-foreground" data-message="answer">
       {content}
-      <MessageActions contentRef={textRef} message={message} options={messageActions} side={side} texts={texts} />
+      <MessageActions contentRef={textRef} message={message} options={messageActions} side={side} texts={texts} footer={footer} />
     </div>
   );
   const fullBackground = message.role === "user" && bubbleOptions?.userBackgroundFullWidth === true;
@@ -1147,7 +1188,7 @@ function Bubble({
         {content}
       </div>
     </div>
-    <MessageActions contentRef={textRef} message={message} options={messageActions} side={side} texts={texts} />
+    <MessageActions contentRef={textRef} message={message} options={messageActions} side={side} texts={texts} footer={footer} />
   </div>;
 }
 

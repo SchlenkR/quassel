@@ -6,7 +6,7 @@ export function messageDate(at: string | undefined): Date | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
-function clockFormatter(options: TimestampOptions, now: number): (date: Date) => string {
+export function clockFormatter(options: TimestampOptions, now: number): (date: Date) => string {
   if ((!options.format || options.format === "time") && !options.locale && !options.timeZone) {
     return (date) => `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
   }

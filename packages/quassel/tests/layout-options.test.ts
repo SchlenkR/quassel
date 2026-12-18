@@ -74,7 +74,7 @@ test("timestamp placement changes without losing expanded tool groups or timesta
   assert.equal(container.querySelector('[data-chat="timestamped"]')?.getAttribute("data-timestamp-position"), "aside");
   assert.equal(container.querySelector("time")?.textContent, "12:00");
   assert.equal(container.querySelector("time")?.getAttribute("datetime"), at);
-  assert.ok(container.querySelector("time")?.classList.contains("qsl:text-small"));
+  assert.ok(container.querySelector("time")?.classList.contains("qsl:text-timestamp"));
   assert.ok(container.querySelector("time")?.classList.contains("qsl:text-muted-foreground"));
   act(() => container.querySelector<HTMLButtonElement>('[data-step="group"] > button')!.click());
   render({ showTimestamps: true, timestampOptions: { position: "above", align: "message", show: "all", timeZone: "UTC" } });
@@ -108,7 +108,7 @@ test("appearance spacing reaches nested chats without typography overrides", () 
   assert.equal(panel.style.getPropertyValue("--qsl-chat-answer-part-gap"), "6px");
   assert.equal(panel.style.getPropertyValue("--qsl-tool-group-gap"), "2px");
   assert.equal(panel.style.getPropertyValue("--qsl-tool-row-padding"), "3px");
-  assert.ok(container.querySelector("time")?.classList.contains("qsl:text-small"));
+  assert.ok(container.querySelector("time")?.classList.contains("qsl:text-timestamp"));
   assert.doesNotMatch(container.innerHTML, /style="[^"]*(?:font-size|font-scale|line-height)/);
 });
 
@@ -123,9 +123,9 @@ test("copy actions sit below the message: Markdown for inputs, Markdown and form
 
 const gaps = () => [...container.querySelectorAll("[data-chat-block]")].map((block) =>
   [...block.classList].filter((name) => name.startsWith("qsl:mt-")));
-const normal = ["qsl:mt-[var(--qsl-chat-message-gap,8px)]"];
+const normal = ["qsl:mt-[var(--qsl-chat-message-gap,12px)]"];
 const dense = ["qsl:mt-[var(--qsl-chat-dense-message-gap,4px)]"];
-const result = ["qsl:mt-[var(--qsl-chat-result-gap,4px)]"];
+const result = ["qsl:mt-[var(--qsl-chat-result-gap,var(--qsl-chat-message-gap,12px))]"];
 const turn = ["qsl:mt-[var(--qsl-chat-turn-gap,16px)]"];
 const notice: Message = { key: "notice", role: "system", text: "Ready", at };
 const action: Message = { key: "action", role: "action", text: "Choose", action: { actionId: "choice", owner: null, payload: {} }, at };
@@ -210,6 +210,6 @@ test("the panel and transcript share a responsive inset and keep explicit host p
   render({ horizontalPadding: 0 });
   assert.equal(container.querySelector<HTMLElement>("[data-quassel]")!.style.getPropertyValue("--qsl-chat-horizontal-padding"), "0px");
   const css = readFileSync(new URL("../build/chat.css", import.meta.url), "utf8");
-  assert.match(css, /--qsl-chat-inset: var\(--qsl-chat-horizontal-padding, 12px\);/);
-  assert.match(css, /@container chat \(width < 360px\)\s*\{\s*--qsl-chat-inset: var\(--qsl-chat-horizontal-padding, 8px\);/);
+  assert.match(css, /--qsl-chat-inset: var\(--qsl-chat-horizontal-padding, 8px\);/);
+  assert.match(css, /@container chat \(width < 360px\)\s*\{\s*--qsl-chat-inset: var\(--qsl-chat-horizontal-padding, 6px\);/);
 });

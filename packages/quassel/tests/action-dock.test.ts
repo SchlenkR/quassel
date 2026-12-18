@@ -130,7 +130,7 @@ test("adjacent resolved actions show a quiet question and a labeled outcome with
   render(chat([answered, skipped]));
   const blocks = [...transcript()!.querySelectorAll("[data-chat-block=action]")];
   assert.equal(blocks.length, 2);
-  assert.ok(blocks[1].classList.contains("qsl:mt-[var(--qsl-chat-message-gap,8px)]"));
+  assert.ok(blocks[1].classList.contains("qsl:mt-[var(--qsl-chat-message-gap,12px)]"));
   for (const [index, icon, label, result] of [[0, "check", "approved", "End users"], [1, "x", "dismissed", "Already linked."]] as const) {
     const row = blocks[index].querySelector("[data-action=resolved]")!;
     assert.ok(row.previousElementSibling?.classList.contains("qsl:text-muted-foreground"));

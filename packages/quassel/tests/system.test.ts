@@ -68,11 +68,11 @@ test("an automatic turn keeps its timestamp, Markdown and attachments", () => {
     { key: "answer", role: "assistant", text: "Done.", closed: true, at },
     { ...notice, attachments: [{ name: "log.txt", url: "data:text/plain,ok", mediaType: "text/plain", size: 2 }] },
     { key: "next", role: "assistant", text: "Checked.", closed: true, at },
-  ], { showTimestamps: true });
+  ], { showTimestamps: true, timestampOptions: { position: "above" } });
   const row = rows()[0];
   const block = row.closest("[data-chat-block=system]")!;
   assert.ok(block.querySelector("time[data-timestamp=visible]"));
-  assert.ok(block.classList.contains("qsl:mt-[var(--qsl-chat-message-gap,8px)]"));
+  assert.ok(block.classList.contains("qsl:mt-[var(--qsl-chat-message-gap,12px)]"));
   assert.equal(container.querySelectorAll("time[data-timestamp=visible]").length, 2);
   assert.equal(row.querySelector("strong")?.textContent, "ready");
   assert.match(row.querySelector("ul")?.textContent ?? "", /log.txt/);

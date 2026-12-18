@@ -170,10 +170,10 @@ to show them elsewhere, or use `detailsContainer={null}` when the host displays 
 quassel defaults to 13px. Set `--qsl-font-size` on a wrapper, or `1em` to inherit the host's
 font size. `--qsl-line-height` sets the line height for plain text, steps, timestamps and the
 composer (default 1.4). `--qsl-small-scale` defaults to 1 and scales
-secondary text relative to the base. `--qsl-font` and `--qsl-mono` select the font families.
+secondary text relative to the base, `--qsl-timestamp-scale` (default 0.85) the times. `--qsl-font` and `--qsl-mono` select the font families.
 
-`--qsl-markdown-line-height` sets the Markdown body line height (default 1.6). At the default
-font size, blocks are 12px apart and list items are 8px apart. The gaps scale with the font
+`--qsl-markdown-line-height` sets the Markdown body line height (default 1.5). At the default
+font size, blocks are 8px apart and list items are 6px apart. The gaps scale with the font
 size. `Markdown` uses the same typography in answers and standalone documents.
 
 ```tsx
@@ -186,16 +186,16 @@ User message backgrounds fit their text by default, with one uniform corner radi
 
 ### Transcript layout
 
-`ChatPanel` and `ChatMessages` share a 12px horizontal inset, reduced to 8px below 360px
+`ChatPanel` and `ChatMessages` share an 8px horizontal inset, reduced to 6px below 360px
 of chat width. Set `horizontalPadding` or `--qsl-chat-horizontal-padding` to override it.
 For spacing, pass `appearance` or set the corresponding CSS variables on a wrapper.
 Numbers are pixels and strings are CSS lengths.
 
 | `ChatAppearance` | CSS variable | Default |
 |---|---|---|
-| `messageGap` | `--qsl-chat-message-gap` | 8px between blocks |
+| `messageGap` | `--qsl-chat-message-gap` | 12px between blocks, also between steps and answers |
 | `denseMessageGap` | `--qsl-chat-dense-message-gap` | 4px between steps |
-| `resultGap` | `--qsl-chat-result-gap` | 4px from steps to the answer |
+| `resultGap` | `--qsl-chat-result-gap` | `messageGap`, from steps to the answer |
 | `turnGap` | `--qsl-chat-turn-gap` | 16px before a user prompt or day divider |
 | `answerPartGap` | `--qsl-chat-answer-part-gap` | 8px between parts of an answer |
 
@@ -206,14 +206,14 @@ Otherwise a status line displays `texts.working`. Set `--qsl-wave-base` (muted t
 with the background), `--qsl-wave-highlight` (foreground mixed with CanvasText) and
 `--qsl-wave-duration` (1.4s) to adjust the highlight. Reduced motion keeps it static.
 
-Timestamps are off by default. With `showTimestamps`, `timestampOptions.show` defaults to
-`"turns"`. A time appears at turn starts, on a new day and after a pause of at least five
-minutes between consecutive dated entries (`pauseAfter: 300000` in milliseconds).
-Use `show: "all"` for every block. Set
-`showDaySeparators: true` for centered dates between lines.
+Timestamps are off by default. With `showTimestamps`, a row with the copy actions and the time
+sits below each user message and below the last answer of a turn. The newest of both stays
+visible. The others keep their space and appear on hover, so nothing moves.
+Set `showDaySeparators: true` for centered dates between lines.
 
-- `position: "above"` places the time above the block. `align` accepts `"end"` (default),
-  `"start"` or `"message"`. The `"aside"` column stays at the start regardless of `align`.
+- `position: "above"` places the time above the block instead, at turn starts, on a new day and
+  after a pause of at least five minutes (`pauseAfter: 300000`). Use `show: "all"` for every block.
+- `align` accepts `"end"` (default), `"start"` or `"message"`. The `"aside"` column stays at the start regardless of `align`.
 - `gap` sets the vertical or sideways distance to the block. `indent` sets the distance
   from the chosen edge. They override `--qsl-timestamp-gap` (4px) and `--qsl-timestamp-indent` (0px).
 
@@ -222,11 +222,16 @@ Markdown headings scale from 1.65 to 1 times the base. H2 uses `--qsl-heading-ac
 edge and a transparent `--qsl-blockquote-background`. Compact tables scroll locally.
 Numeric columns align right unless Markdown specifies an alignment.
 
+### Upgrading from 0.15
+
+- Times moved below the messages. Use `timestampOptions={{ position: "above" }}` for the previous placement.
+- Use `horizontalPadding={12}` and `appearance={{ messageGap: 8, resultGap: 4 }}` for the previous spacing.
+
 ### Upgrading from 0.13
 
 - Set `--qsl-small-scale: 0.85` for smaller secondary text and `horizontalPadding={24}` for the old inset.
 - Use `timestampOptions={{ position: "aside", show: "all", gap: 8 }}` for the previous side column.
-  Use `{ align: "message", show: "all" }` for times above each block on the message side.
+  Use `{ position: "above", align: "message", show: "all" }` for times above each block on the message side.
 - Pass `working={<WorkingScenes />}` for animated scenes. Custom indicators appear throughout a run.
 - The red system edge is gone. Producers must mark failures with `tone: "error"`.
   Generic actions now render without a surrounding Card. See the [migration guide](docs/guide.md#upgrading-from-013).

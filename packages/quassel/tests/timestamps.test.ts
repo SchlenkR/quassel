@@ -29,7 +29,7 @@ type Options = Omit<Parameters<typeof ChatMessages>[0], "messages" | "timestampO
 const render = (input = messages, options: TimestampOptions = {}, props: Options = {}) =>
   act(() => root.render(createElement(ChatMessages, {
     messages: input, showTimestamps: true, detailMode: "compact", announce: false,
-    timestampOptions: { timeZone: "UTC", ...options }, ...props,
+    timestampOptions: { timeZone: "UTC", position: "above", ...options }, ...props,
   })));
 const times = () => [...container.querySelectorAll("time")];
 const visible = () => times().map((time) => {
@@ -37,7 +37,42 @@ const visible = () => times().map((time) => {
   return time.textContent;
 });
 
-test("times default to above the block at the end with a 4px gap and no indent", () => {
+const rows = () => [...container.querySelectorAll<HTMLElement>("[data-footer]")].map((row) => [row.dataset.footer, row.querySelector("time")?.textContent]);
+
+test("times sit below each prompt and each turn's last answer, shown for the newest ones and on hover", () => {
+  const input = [...messages, entry("user", "12:10"), entry("assistant", "12:11"), entry("thinking", "12:12"), entry("assistant", "12:13")];
+  render(input, { position: undefined });
+  assert.deepEqual(rows(), [["hover", "12:00"], ["hover", "12:02"], ["pinned", "12:10"], ["pinned", "12:13"]]);
+  assert.equal(container.querySelector("[data-timestamp-position]"), null);
+  for (const row of container.querySelectorAll<HTMLElement>("[data-footer]")) {
+    assert.equal(row.classList.contains("qsl:opacity-100"), row.dataset.footer === "pinned");
+    assert.equal(row.classList.contains("qsl:opacity-0"), row.dataset.footer === "hover");
+    assert.ok(row.classList.contains("qsl:group-hover/message:opacity-100"));
+    assert.ok(row.classList.contains("qsl:mt-[var(--qsl-timestamp-gap,4px)]"));
+    assert.ok(row.closest("[data-chat-block=user], [data-chat-block=answer]"));
+  }
+  assert.deepEqual([...container.querySelectorAll<HTMLElement>("[data-chat-block=answer]")]
+    .map((block) => block.querySelectorAll("[data-footer]").length), [1, 0, 1]);
+});
+
+test("a running turn reserves the row below its trailing answer and leaves the previous one shown", () => {
+  const next = [...messages, entry("user", "12:10"), entry("assistant", "12:11")];
+  render(next, { position: undefined }, { running: true });
+  assert.deepEqual(rows().map(([state]) => state), ["hover", "pinned", "pinned", "reserved"]);
+  assert.ok(container.querySelector("[data-footer=reserved]")!.classList.contains("qsl:invisible"));
+  render([...next, entry("thinking", "12:12")], { position: undefined }, { running: true });
+  assert.deepEqual(rows().map(([state]) => state), ["hover", "pinned", "pinned"]);
+});
+
+test("rows below ignore pauses, skip missing times and need showTimestamps", () => {
+  render([prompt, entry("thinking", "12:01"), entry("thinking", "12:20"), { ...answer, at: undefined }], { position: undefined }, { detailMode: "grouped" });
+  assert.equal(container.querySelectorAll("[data-step=group]").length, 1);
+  assert.deepEqual(rows(), [["pinned", "12:00"], ["pinned", undefined]]);
+  render(messages, { position: undefined }, { showTimestamps: false });
+  assert.equal(container.querySelector("time, [data-footer]"), null);
+});
+
+test("times above the block sit at the end with a 4px gap and no indent", () => {
   render();
   assert.deepEqual(visible(), ["12:00"]);
   for (const time of times()) {

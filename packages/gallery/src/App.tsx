@@ -134,20 +134,20 @@ const layoutMessages = [...research, ...steps.map((message) => ({
 
 function LayoutDemo() {
   const [fullWidth, setFullWidth] = useState(false);
-  const [position, setPosition] = useState<"above" | "aside">("above");
+  const [position, setPosition] = useState<"below" | "above" | "aside">("below");
   const [align, setAlign] = useState<"start" | "end" | "message">("end");
   const [show, setShow] = useState<"turns" | "all">("turns");
   const [gap, setGap] = useState(4);
   const [indent, setIndent] = useState(0);
   return (
-    <Stage title="Layout" note="Times appear at turn starts, after pauses and on new days. Choose Every block to show more times." head={
+    <Stage title="Layout" note="Times sit below the newest prompt and answer, others appear on hover. Above and aside show them at turn starts, after pauses and on new days." head={
       <div className="layout-controls">
         <label><input type="checkbox" checked={fullWidth} onChange={(event) => setFullWidth(event.target.checked)} />Full row background</label>
-        <label>Timestamps<select value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
+        <label>Timestamps<select disabled={position === "below"} value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
           <option value="turns">Turn starts and pauses</option><option value="all">Every block</option>
         </select></label>
         <label>Position<select value={position} onChange={(event) => setPosition(event.target.value as typeof position)}>
-          <option value="above">Above</option><option value="aside">Aside</option>
+          <option value="below">Below</option><option value="above">Above</option><option value="aside">Aside</option>
         </select></label>
         <label>Align<select disabled={position === "aside"} value={align} onChange={(event) => setAlign(event.target.value as typeof align)}>
           <option value="start">Left</option><option value="end">Right</option><option value="message">Message side</option>

@@ -210,6 +210,6 @@ test("the panel and transcript share a responsive inset and keep explicit host p
   render({ horizontalPadding: 0 });
   assert.equal(container.querySelector<HTMLElement>("[data-quassel]")!.style.getPropertyValue("--qsl-chat-horizontal-padding"), "0px");
   const css = readFileSync(new URL("../build/chat.css", import.meta.url), "utf8");
-  assert.match(css, /--qsl-chat-inset: var\(--qsl-chat-horizontal-padding, 8px\);/);
-  assert.match(css, /@container chat \(width < 360px\)\s*\{\s*--qsl-chat-inset: var\(--qsl-chat-horizontal-padding, 6px\);/);
+  assert.match(css, /--qsl-chat-inset: var\(--qsl-chat-horizontal-padding, 16px\);/);
+  assert.match(css, /@container chat \(width < 360px\)\s*\{\s*--qsl-chat-inset: var\(--qsl-chat-horizontal-padding, 12px\);/);
 });

@@ -186,8 +186,9 @@ User message backgrounds fit their text by default, with one uniform corner radi
 
 ### Transcript layout
 
-`ChatPanel` and `ChatMessages` share an 8px horizontal inset, reduced to 6px below 360px
-of chat width. Set `horizontalPadding` or `--qsl-chat-horizontal-padding` to override it.
+`ChatPanel` and `ChatMessages` share a 16px horizontal inset, reduced to 12px below 360px
+of chat width. Messages and composer share both edges; the scrollbar sits in the right inset.
+Set `horizontalPadding` or `--qsl-chat-horizontal-padding` to override it.
 For spacing, pass `appearance` or set the corresponding CSS variables on a wrapper.
 Numbers are pixels and strings are CSS lengths.
 
@@ -221,6 +222,10 @@ Markdown headings scale from 1.65 to 1 times the base. H2 uses `--qsl-heading-ac
 (default `--qsl-primary`). Horizontal rules require an explicit divider. Quotes have a neutral
 edge and a transparent `--qsl-blockquote-background`. Compact tables scroll locally.
 Numeric columns align right unless Markdown specifies an alignment.
+
+### Upgrading from 0.16
+
+- The chat has a 16px side inset. Use `horizontalPadding={8}` for the previous spacing.
 
 ### Upgrading from 0.15
 

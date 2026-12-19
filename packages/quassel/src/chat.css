@@ -138,11 +138,19 @@
 }
 
 @utility chat-inset {
-    --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 8px);
+    --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 16px);
 
     @container chat (width < 360px) {
-        --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 6px);
+        --qsl-chat-inset: var(--qsl-chat-horizontal-padding, 12px);
     }
+}
+
+/* The scrollbar gutter counts toward the right inset, so messages and composer share both edges. */
+@utility chat-column {
+    --qsl-chat-column: min(100cqw - 2 * var(--qsl-chat-inset), 100% - var(--qsl-chat-inset), var(--qsl-chat-content-max-width, 100%));
+
+    width: var(--qsl-chat-column);
+    margin-left: min((100cqw - var(--qsl-chat-column)) / 2, 100% - var(--qsl-chat-column));
 }
 
 @utility text-body {

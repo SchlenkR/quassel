@@ -152,7 +152,7 @@ dock appears, grows or disappears. It is filled by `ChatMessages` (see actions);
   className?: string;
   nodeRef?: Ref<HTMLDivElement>;
   maxWidth?: CSSProperties["maxWidth"];            // content width for transcript and composer
-  horizontalPadding?: CSSProperties["paddingInline"]; // 8px, 6px below 360px
+  horizontalPadding?: CSSProperties["paddingInline"]; // 16px, 12px below 360px
   appearance?: ChatAppearance;
   scrollOnSend?: boolean;               // default false; true jumps to the end after a successful send
 }
@@ -785,7 +785,7 @@ are pixels and strings are CSS lengths.
 | `--qsl-tool-group-gap` | `appearance.toolGroupGap` within an expanded group | 4px |
 | `--qsl-tool-row-padding` | `appearance.toolRowPadding` inside a step row | 1px |
 | `--qsl-chat-content-max-width` | `maxWidth` | none |
-| `--qsl-chat-horizontal-padding` | `horizontalPadding` | 8px, 6px below 360px of chat width |
+| `--qsl-chat-horizontal-padding` | `horizontalPadding` | 16px, 12px below 360px of chat width |
 | `--qsl-timestamp-gap` | `timestampOptions.gap` | 4px |
 | `--qsl-timestamp-indent` | `timestampOptions.indent` | 0px |
 | `--qsl-line-height` | plain text and controls | 1.4 |
@@ -798,7 +798,7 @@ are pixels and strings are CSS lengths.
 
 The first block has no preceding gap. A visible time belongs to its block, so the block gap
 comes before the time and only `timestampOptions.gap` separates it from the content.
-The narrower inset recovers 4px of reading width in small side panels. Explicit padding
+Below 360px the narrower inset recovers 8px of reading width. Explicit padding
 applies at all widths. Other controls use the compact `--qsl-spacing` unit (0.235rem).
 
 Every variable takes effect from the element it is set on, the radii too: "not set" means

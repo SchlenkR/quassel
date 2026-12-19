@@ -708,7 +708,7 @@ export function ChatMessages({
           <div
             aria-busy={running || undefined}
             className={cn(
-              "qsl:chat-inset qsl:mx-auto qsl:w-[calc(100%_-_2_*_var(--qsl-chat-inset))] qsl:max-w-[var(--qsl-chat-content-max-width,none)] qsl:pt-2",
+              "qsl:chat-inset qsl:chat-column qsl:pt-2",
               "qsl:pb-[calc(var(--qsl-composer-height,0px)_+_max(3.25em,40px))]",
             )}
             ref={threadRef}

@@ -1,4 +1,4 @@
-import { ChevronsUpDownIcon, PaperclipIcon, SendIcon, XIcon } from "lucide-react";
+import { ArrowUpIcon, ChevronsUpDownIcon, FileIcon, FilmIcon, PaperclipIcon, XIcon } from "lucide-react";
 import { cn } from "./ui/cn";
 import { useFileInput } from "./ui/useFileInput";
 import { useQuasselComponents } from "./QuasselProvider";
@@ -6,7 +6,7 @@ import { KeyboardEvent, ReactNode, Ref, useCallback, useContext, useEffect, useI
 import { createPortal } from "react-dom";
 import { ChatTexts, defaultTexts, fillText } from "./texts";
 import type { ChatAttachmentInput } from "./events";
-import { attachmentCapabilityError, attachmentMediaType, encodeAttachment, formatAttachmentSize, MAX_CHAT_ATTACHMENTS, maxAttachmentSizeLabel, validateAttachmentSelection } from "./attachments";
+import { attachmentCapabilityError, attachmentMediaType, encodeAttachment, MAX_CHAT_ATTACHMENTS, maxAttachmentSizeLabel, validateAttachmentSelection } from "./attachments";
 import { ChatSendContext } from "./ChatSendContext";
 import type { ChatMicrophone, SendShortcut } from "./options";
 import { ComposerPrimaryAction } from "./ComposerPrimaryAction";
@@ -21,8 +21,9 @@ type DraftAttachment = { id: number; file: File } & (
 const COMPACT_WIDTH_PX = 480;
 
 const errorClasses = "qsl:px-3 qsl:py-2 qsl:text-small qsl:text-destructive";
-const attachmentItemClasses = "qsl:relative qsl:flex qsl:w-[190px] qsl:max-w-full qsl:min-w-0 qsl:flex-col qsl:overflow-hidden qsl:rounded-lg qsl:border qsl:border-border qsl:text-small";
-const attachmentMediaClasses = "qsl:block qsl:h-[112px] qsl:w-full qsl:bg-secondary qsl:object-contain";
+const attachmentChipClasses = "qsl:flex qsl:h-[24px] qsl:max-w-full qsl:min-w-0 qsl:items-center qsl:gap-[6px] qsl:rounded-[var(--qsl-input-control-radius,6px)] qsl:border qsl:border-border-soft qsl:bg-secondary qsl:pl-[6px] qsl:text-body";
+const cardIconButtonClasses = "qsl:size-[26px]! qsl:rounded-[var(--qsl-input-control-radius,6px)]! qsl:p-0!";
+const cardLabelButtonClasses = "qsl:h-[26px]! qsl:rounded-[var(--qsl-input-control-radius,6px)]!";
 
 /** A toolbar button, declarative: icon, text or both - plus click handler. */
 export interface ToolbarAction {
@@ -217,6 +218,7 @@ export function ChatInputToolbar({
   const toolbar = layout === "toolbar";
   const inline = layout === "inline";
   const pill = layout === "pill";
+  const card = !toolbar && !inline && !pill;
   const inputRows = inline || toolbar || pill ? 1 : rows;
   const inputMaxRows = toolbar ? 1 : pill ? (maxRows ?? 6) : inline ? (maxRows ?? 1) : maxRows;
   const microphoneBusy = pill && !!microphone && microphone.state !== "idle";
@@ -232,22 +234,23 @@ export function ChatInputToolbar({
   // The toolbar variant pulses while working; the host only sets the radius.
   const rootClasses = cn(
     "qsl:flex qsl:shrink-0 qsl:flex-col",
-    pill ? "qsl:min-w-0" : "qsl:overflow-hidden qsl:rounded-[var(--qsl-input-card-radius,--theme(--radius-xl))] qsl:border qsl:border-border-strong qsl:bg-background qsl:shadow-bar qsl:transition-colors qsl:focus-within:border-primary qsl:in-data-[tone=material]:rounded-xl qsl:in-data-[tone=material]:border-glass-edge/50 qsl:in-data-[tone=material]:bg-background",
+    pill ? "qsl:min-w-0" : "qsl:overflow-hidden qsl:rounded-[var(--qsl-input-card-radius,12px)] qsl:border qsl:border-border-strong qsl:bg-background qsl:shadow-bar qsl:transition-colors qsl:focus-within:border-primary qsl:in-data-[tone=material]:rounded-xl qsl:in-data-[tone=material]:border-glass-edge/50 qsl:in-data-[tone=material]:bg-background",
     toolbar && "qsl:h-full qsl:min-w-0 qsl:flex-row qsl:items-center qsl:rounded-lg qsl:data-[working=true]:animate-working-pulse qsl:data-[working=true]:border-primary qsl:motion-reduce:data-[working=true]:animate-none",
     fileInput.dragging && "qsl:outline-2 qsl:outline-offset-[3px] qsl:outline-dashed qsl:outline-primary",
   );
   const textareaClasses = cn(
     "qsl:resize-none qsl:overscroll-contain qsl:border-0 qsl:bg-transparent qsl:text-foreground qsl:placeholder:text-muted-foreground",
     !pill && "qsl:text-body qsl:focus:outline-none",
-    pill ? "qsl:pill-input" : inline ? "qsl:min-w-0 qsl:flex-1 qsl:px-2.5 qsl:py-2" : toolbar ? "qsl:w-full qsl:min-w-0 qsl:flex-auto qsl:px-2 qsl:py-[3px]" : "qsl:min-w-0 qsl:flex-1 qsl:px-3 qsl:pt-3 qsl:pb-2",
+    pill ? "qsl:pill-input" : inline ? "qsl:min-w-0 qsl:flex-1 qsl:px-2.5 qsl:py-2" : toolbar ? "qsl:w-full qsl:min-w-0 qsl:flex-auto qsl:px-2 qsl:py-[3px]" : "qsl:min-w-0 qsl:flex-1 qsl:px-[11px] qsl:pt-[12px] qsl:pb-[10px]",
     showingSuggestion && "qsl:overflow-hidden",
   );
   const toolbarRowClasses = cn(
-    "qsl:flex qsl:items-center qsl:gap-2 qsl:border-t qsl:border-border-soft qsl:px-2 qsl:py-1.5 qsl:in-data-[tone=overseer-details]:flex-nowrap",
-    inline && "qsl:flex-none qsl:gap-1 qsl:border-t-0 qsl:p-1",
-    toolbar && "qsl:flex-wrap qsl:border-t-0",
+    "qsl:flex qsl:items-center qsl:in-data-[tone=overseer-details]:flex-nowrap",
+    card && "qsl:gap-1 qsl:px-[5px] qsl:pt-px qsl:pb-[5px]",
+    inline && "qsl:flex-none qsl:gap-1 qsl:p-1",
+    toolbar && "qsl:flex-wrap qsl:gap-2 qsl:px-2 qsl:py-1.5",
   );
-  const toolbarSideClasses = "qsl:flex qsl:min-w-0 qsl:items-center qsl:gap-2 qsl:in-data-[tone=overseer-details]:flex-nowrap";
+  const toolbarSideClasses = cn("qsl:flex qsl:min-w-0 qsl:items-center qsl:in-data-[tone=overseer-details]:flex-nowrap", card ? "qsl:gap-[2px]" : "qsl:gap-2");
   const changeDraft = useCallback((text: string) => {
     draftRevision.current += 1;
     setDraft(text);
@@ -421,33 +424,28 @@ export function ChatInputToolbar({
 
   const attachmentPreviews = (
     attachments.length > 0 && (
-        <ul className="qsl:flex qsl:max-h-[240px] qsl:flex-wrap qsl:gap-2 qsl:overflow-y-auto qsl:overscroll-contain qsl:px-3 qsl:pt-2.5 qsl:in-data-[tone=overseer-details]:max-h-40 qsl:in-data-[tone=overseer-details]:overflow-y-auto" aria-label={allTexts.attachments}>
+        <ul className="qsl:flex qsl:max-h-[100px] qsl:flex-wrap qsl:gap-[6px] qsl:overflow-y-auto qsl:overscroll-contain qsl:px-[11px] qsl:pt-[11px] qsl:pb-[3px] qsl:in-data-[tone=overseer-details]:max-h-40" aria-label={allTexts.attachments}>
           {attachments.map((entry) => (
-            <li className={attachmentItemClasses} key={entry.id}>
-              {entry.status === "ready" && entry.input.mediaType.startsWith("image/") && (
-                <img className={attachmentMediaClasses} src={`data:${entry.input.mediaType};base64,${entry.input.data}`} alt={entry.file.name} />
-              )}
-              {entry.status === "ready" && entry.input.mediaType.startsWith("video/") && (
-                <video className={attachmentMediaClasses} controls preload="metadata" aria-label={entry.file.name} src={`data:${entry.input.mediaType};base64,${entry.input.data}`} />
-              )}
-              <div className="qsl:flex qsl:flex-col qsl:gap-1 qsl:p-2 qsl:pr-8 qsl:[overflow-wrap:anywhere]">
-                <span className="qsl:font-medium">{entry.file.name}</span>
-                <small className="qsl:text-muted-foreground">{formatAttachmentSize(entry.file.size)}</small>
-                {entry.status === "reading" && <small className="qsl:text-muted-foreground" role="status">{allTexts.attachmentPreparing}</small>}
-                {entry.status === "error" && <small className="qsl:text-destructive" role="alert">{entry.error}</small>}
-              </div>
+            <li className={cn(attachmentChipClasses, entry.status === "error" && "qsl:border-destructive/50")} key={entry.id}>
+              {entry.status === "ready" && entry.input.mediaType.startsWith("image/")
+                ? <img alt="" className="qsl:size-4 qsl:flex-none qsl:rounded-[3px] qsl:object-cover" src={`data:${entry.input.mediaType};base64,${entry.input.data}`} />
+                : entry.file.type.startsWith("video/") ? <FilmIcon aria-hidden className="qsl:size-4 qsl:flex-none qsl:text-muted-foreground" />
+                : <FileIcon aria-hidden className="qsl:size-4 qsl:flex-none qsl:text-muted-foreground" />}
+              <span className="qsl:min-w-0 qsl:truncate">{entry.file.name}</span>
+              {entry.status === "reading" && <small className="qsl:flex-none qsl:text-muted-foreground" role="status">{allTexts.attachmentPreparing}</small>}
+              {entry.status === "error" && <small className="qsl:min-w-0 qsl:truncate qsl:text-destructive" role="alert">{entry.error}</small>}
               <Button
                 aria-label={fillText(allTexts.removeAttachment, { name: entry.file.name })}
-                className="qsl:absolute qsl:top-1 qsl:right-1"
+                className="qsl:mr-px qsl:size-[20px]! qsl:flex-none qsl:rounded-[4px]! qsl:p-0! qsl:text-muted-foreground"
                 disabled={disabled || sending}
                 onClick={() => {
                   updateAttachments((current) => current.filter((item) => item.id !== entry.id));
                   setAttachmentError(undefined);
                   textareaRef.current?.focus();
                 }}
-                size="icon-sm"
-                variant="outline"
-              ><XIcon /></Button>
+                size="icon-xs"
+                variant="ghost"
+              ><XIcon className="qsl:size-[14px]" /></Button>
             </li>
           ))}
         </ul>
@@ -476,26 +474,26 @@ export function ChatInputToolbar({
       </div>)}
   </>;
   const sendButtons = <>
-          {running && onStop && !hasContent && <StopButton className="qsl:flex-none" label={allTexts.stop} onClick={onStop} size="icon-sm" />}
+          {running && onStop && !hasContent && <StopButton className={cn("qsl:flex-none", card && cardIconButtonClasses)} label={allTexts.stop} onClick={onStop} size="icon-sm" />}
           {(!running || !onStop || hasContent) && (
             <Button
               aria-label={allTexts.send}
-              className="qsl:flex-none"
+              className={cn("qsl:flex-none", card && cardIconButtonClasses)}
               disabled={disabled || sendDisabled || sending || attachmentBlocked || !!capabilityError || !hasContent}
               onClick={() => { void send(); }}
               size="icon-sm"
             >
-              <SendIcon size={14} />
+              <ArrowUpIcon className="qsl:size-4" />
             </Button>
           )}
   </>;
   const actionButtons = actions?.map((action, index) => action.active === undefined ? (
-    <Button aria-label={action.label ?? action.title} disabled={action.disabled} key={index} onClick={action.onClick} size="sm" variant="ghost">
+    <Button aria-label={action.label ?? action.title} className={cn(card && (action.label ? cardLabelButtonClasses : cardIconButtonClasses))} disabled={action.disabled} key={index} onClick={action.onClick} size="sm" variant="ghost">
       {action.icon}
       {action.label && <span className={action.icon ? "qsl:in-data-[compact=true]:hidden" : undefined}>{action.label}</span>}
     </Button>
   ) : (
-    <Toggle aria-label={action.label ?? action.title} disabled={action.disabled} key={index} onPressedChange={() => action.onClick()} pressed={action.active} size="sm">
+    <Toggle aria-label={action.label ?? action.title} className={cn(card && (action.label ? cardLabelButtonClasses : cardIconButtonClasses))} disabled={action.disabled} key={index} onPressedChange={() => action.onClick()} pressed={action.active} size="sm">
       {action.icon}
       {action.label && <span className={action.icon ? "qsl:in-data-[compact=true]:hidden" : undefined}>{action.label}</span>}
     </Toggle>
@@ -504,6 +502,7 @@ export function ChatInputToolbar({
     aria-description={fillText(allTexts.attachFilesHint, { count: MAX_CHAT_ATTACHMENTS, size: maxAttachmentSizeLabel })}
     aria-label={allTexts.attachFiles}
     disabled={disabled || sending}
+    className={cn(card && cardIconButtonClasses)}
     onClick={() => fileInput.inputRef.current?.click()}
     size="icon-sm"
     variant="ghost"

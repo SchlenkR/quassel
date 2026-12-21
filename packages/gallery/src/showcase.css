@@ -56,7 +56,6 @@ body {
 
 .showcase-panel {
     flex: 1;
-    --qsl-input-card-radius: var(--qsl-radius);
 }
 
 .showcase-caption {

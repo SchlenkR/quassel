@@ -328,15 +328,14 @@
 }
 
 @layer components {
-    /* Hidden controls must not reserve a row between messages. */
+    /* Hidden controls reserve no row: they float in the gap between messages, on the bare surface. */
     @media (hover: hover) {
         [data-quassel-transcript] :is([data-chat-block="answer"], [data-chat-block="user"]) [data-chat="message-actions"]:not([data-footer]) {
             position: absolute;
-            top: 100%;
+            top: calc(100% - 3px);
             right: 0;
             z-index: 1;
             max-width: 100%;
-            background: var(--qsl-background);
         }
     }
 

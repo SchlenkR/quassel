@@ -121,6 +121,14 @@ test("copy actions sit below the message: Markdown for inputs, Markdown and form
   assert.deepEqual(labels(container.querySelector('[data-message="answer"] [data-chat="message-actions"]')!), ["Copy as Markdown", "Copy with formatting"]);
 });
 
+test("floating copy actions sit on the bare surface of the host and fit the gap between messages", () => {
+  const css = readFileSync(new URL("../build/chat.css", import.meta.url), "utf8");
+  const rule = css.match(/\[data-chat="message-actions"\]:not\(\[data-footer\]\) \{([^}]*)\}/)?.[1] ?? "";
+  assert.match(rule, /position: absolute/);
+  assert.match(rule, /top: calc\(100% - 3px\)/);
+  assert.doesNotMatch(rule, /background/);
+});
+
 const gaps = () => [...container.querySelectorAll("[data-chat-block]")].map((block) =>
   [...block.classList].filter((name) => name.startsWith("qsl:mt-")));
 const normal = ["qsl:mt-[var(--qsl-chat-message-gap,12px)]"];

@@ -628,6 +628,17 @@ the list resets it to the first prompt. An empty list restores the usual placeho
 the steering placeholder during a run. Override `texts.suggestionHint` to change the screen
 reader instructions. Its `{suggestion}` placeholder contains the active prompt.
 
+#### Card composer
+
+`layout="card"` (the default) is one frame with 12px corners (`--qsl-input-card-radius`): attachment chips
+on top, the text, and one row of controls without a separator line. The text has 11px side padding;
+the row has 5px padding and 2px between controls. Controls are 26px squares with 6px corners
+(`--qsl-input-control-radius`) and 16px icons, the send button is the filled primary one with an
+up arrow, and a running turn with an empty draft shows the stop button in its place. Attachments are 24px
+chips with a thumbnail (images) or a file icon, the name, and a remove button; a failed or still
+running read shows its state inside the chip. Controls that the host passes through `toolbarLeft` and
+`toolbarRight` keep their own size.
+
 #### Pill composer
 
 `layout="pill"` renders a single rounded row: `actions` and `toolbarLeft`, the textarea (or
@@ -768,6 +779,12 @@ The input bar replaces the action dock. The package and the stylesheet are updat
 - `ChatPanel` takes `texts`. A host with its own language set passes the same set there as to
   `ChatMessages`; otherwise the bar keeps its English labels.
 - Without a composer nothing changes: open actions stay inline.
+- The card composer has 12px corners, no separator line above its controls, 26px controls with 6px
+  corners and an up arrow on the send button. Attachments show as 24px chips instead of cards with a
+  preview: the video preview is gone, and the thumbnail has an empty `alt` because the name is the
+  chip's text. A host that set `--qsl-input-card-radius` to get rounder or squarer corners now sees
+  its value; one that set it to match the old default can drop it.
+- The floating copy actions of an answer have no background any more and sit in the gap between messages.
 - New: `ChatPanel` `bar`, `ChatBarEntry`, `useChatBarEntry`, `ChatMessages` `describeAction`
   (`ActionDescription`), and the texts `actionEntry`, `bar`, `barExpand`, `barCollapse`,
   `barMore`, `barMoreLabel`. No exported name was removed.
@@ -814,7 +831,8 @@ for the whole page or on a wrapper for one chat.
 | `--qsl-radius` | base radius, all radii derive from it | `0.5rem` |
 | `--qsl-radius-sm`, `-md`, `-lg`, `-xl`, `-2xl` | single steps, otherwise from `--qsl-radius` | not set: `* 0.6`, `* 0.8`, `* 1`, `* 1.4`, `* 1.8` |
 | `--qsl-radius-panel` | cards, e.g. the action card | `17px` |
-| `--qsl-input-card-radius` | input card | not set: `--qsl-radius-xl` |
+| `--qsl-input-card-radius` | input card | `12px` |
+| `--qsl-input-control-radius` | buttons and chips of the input card | `6px` |
 | `--qsl-bar-radius` | top corners of the input bar | `12px` |
 | `--qsl-pill-background` | pill surface | `--qsl-background` |
 | `--qsl-pill-border` | pill edge | `--qsl-border` |

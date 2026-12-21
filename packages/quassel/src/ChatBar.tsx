@@ -13,7 +13,7 @@ const entryMinWidth = 128;
 const moreWidth = 56;
 
 const entryClasses = "qsl:flex qsl:min-w-0 qsl:flex-[1_1_0] qsl:cursor-pointer qsl:items-center qsl:gap-[8px] qsl:pr-[10px] qsl:pl-[12px] qsl:text-left qsl:not-first:border-l qsl:border-border-soft qsl:transition-colors qsl:outline-none qsl:hover:bg-foreground/5 qsl:aria-expanded:bg-secondary qsl:data-[selected=true]:bg-secondary qsl:focus-visible:bg-secondary qsl:focus-visible:shadow-[inset_0_-2px_0_var(--qsl-muted-foreground)]";
-const listItemClasses = "qsl:flex qsl:h-[28px] qsl:w-full qsl:cursor-pointer qsl:items-center qsl:gap-[8px] qsl:rounded-md qsl:px-[6px] qsl:text-left qsl:outline-none qsl:hover:bg-secondary qsl:focus-visible:bg-secondary";
+const listItemClasses = "qsl:flex qsl:h-[28px] qsl:text-small qsl:w-full qsl:cursor-pointer qsl:items-center qsl:gap-[8px] qsl:rounded-md qsl:px-[6px] qsl:text-left qsl:outline-none qsl:hover:bg-secondary qsl:focus-visible:bg-secondary";
 const iconClasses = "qsl:flex qsl:flex-none qsl:[&>svg]:size-[14px]";
 
 export function sortedBarEntries(entries: readonly ChatBarEntry[]): readonly ChatBarEntry[] {
@@ -125,7 +125,7 @@ export function ChatBar({
           />
         ))}
         {listOpen && (
-          <ul className="qsl:flex qsl:flex-col qsl:p-[6px]" data-bar="list">
+          <ul className="qsl:flex qsl:flex-col qsl:p-[6px] qsl:text-small" data-bar="list">
             {hidden.map((entry) => (
               <li key={entry.id}>
                 <button className={listItemClasses} data-attention={entry.attention === true} data-bar="list-entry" onClick={() => { onOpenChange({ entry: entry.id }); more.current?.focus(); }} type="button">
@@ -138,7 +138,7 @@ export function ChatBar({
           </ul>
         )}
       </div>
-      <div className="qsl:flex qsl:h-[32px] qsl:min-w-0" data-bar="row">
+      <div className="qsl:flex qsl:h-[32px] qsl:min-w-0 qsl:text-small" data-bar="row">
         <div className="qsl:flex qsl:min-w-0 qsl:flex-1" data-bar="entries" ref={track}>
           {shown.map((entry, index) => (
             <button
@@ -206,7 +206,7 @@ function BarPanel({ entry, id, labelledBy, open, dismissLabel }: {
     <ChatBarEntryContext.Provider value={state}>
       <div aria-labelledby={labelledBy} data-bar="panel" hidden={!open} id={id} role="region">
         {head && (
-          <div className="qsl:flex qsl:h-[32px] qsl:items-center qsl:gap-[8px] qsl:pr-[6px] qsl:pl-[12px]" data-bar="head">
+          <div className="qsl:flex qsl:h-[32px] qsl:items-center qsl:gap-[8px] qsl:pr-[6px] qsl:pl-[12px] qsl:text-small" data-bar="head">
             <span className="qsl:min-w-0 qsl:flex-1 qsl:truncate qsl:text-muted-foreground">{headline}</span>
             {entry.onDismiss && (
               <Button aria-label={entry.dismissLabel ?? dismissLabel} onClick={entry.onDismiss} size="icon-xs" variant="ghost">

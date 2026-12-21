@@ -136,14 +136,43 @@ Always import once: `import "@schlenkr/quassel/chat.css"`.
 Frame around transcript and composer: the composer lies over the transcript, the frame measures
 it itself (`--qsl-composer-height`) and gives the transcript the footer space it needs.
 
-With `composer` the frame carries a dock for open actions directly above the composer
-(`data-chat="actions"`): same width and centering as the composer, the same distance to the
-composer as between two blocks in the transcript, empty without taking up space. Several open
-actions stack with a small gap; the dock never grows higher than half the frame height
-(`--qsl-panel-height`), beyond that it scrolls within itself. It counts as part of the measured
-composer, so the transcript keeps its footer space above it too and stays at the end when the
-dock appears, grows or disappears. It is filled by `ChatMessages` (see actions); without
-`composer` there is no dock.
+With `composer` the frame carries the input bar directly above the composer
+(`data-chat="bar"`): one card with rounded top corners, inset 8 px from both sides, joined to
+the composer's top edge. It exists only while it has entries; without `composer` there is no
+bar. Entries come from two places: the host passes them as `bar`, and `ChatMessages` adds every
+open action as an attention entry (see actions). The bar counts as part of the measured
+composer, so the transcript keeps its footer space above it and stays at the end when the bar
+appears, grows or disappears.
+
+A single entry fills one 32 px row: icon, bold label, count, muted summary with an ellipsis and
+a chevron on the right. Several entries share the row with equal widths, separated by a thin
+line; an entry never moves when its text changes. What does not fit (an entry needs about
+128 px) goes into a last entry "+ N" that opens a list of the hidden entries.
+
+A click on an entry opens its content above the row inside the same frame; a click on the open
+entry, the chevron or Escape closes it. At most one entry is open. The open content grows up
+to half the frame height (`--qsl-panel-height`) and scrolls within itself. An entry with
+`attention` (it waits for the user) comes first, shows icon and label in the accent color,
+colors the frame border and opens itself when it appears; it opens again only when the same id
+has left the bar and returned. Closed content stays mounted, so local state such as a draft
+survives. Inside the content `useChatBarEntry()` returns `{ open }`, for example to react to
+keys only while the entry is shown.
+
+```ts
+interface ChatBarEntry {
+  id: string;                           // stable while the entry exists
+  icon?: ReactNode;
+  label: string;
+  count?: number | string;              // tabular figures, e.g. 3 or "2/5"
+  summary?: string;                     // one line after the label; moves to the head while open
+  summaryInHead?: boolean;              // default true; false keeps it out of the head while open
+  attention?: boolean;                  // waits for the user: first, accent, opens itself
+  order?: number;                       // ascending, default 0; attention entries come first
+  onDismiss?: () => void;               // X in the head of the open content
+  dismissLabel?: string;                // accessible name of the X, default texts.dismissAction
+  content: ReactNode;
+}
+```
 
 ```ts
 {
@@ -155,6 +184,8 @@ dock appears, grows or disappears. It is filled by `ChatMessages` (see actions);
   horizontalPadding?: CSSProperties["paddingInline"]; // 16px, 12px below 360px
   appearance?: ChatAppearance;
   scrollOnSend?: boolean;               // default false; true jumps to the end after a successful send
+  bar?: readonly ChatBarEntry[];        // entries of the input bar, see above
+  texts?: Partial<ChatTexts>;           // labels of the bar; pass the same set as to ChatMessages
 }
 ```
 
@@ -177,7 +208,8 @@ dock appears, grows or disappears. It is filled by `ChatMessages` (see actions);
   renderTurnSummary?: (turn: ChatTurn) => ReactNode | undefined;   // grouped: host summary per turn instead of the step groups
   renderSystemIcon?: (message: Message) => ReactNode | undefined; // neutral system messages only
   renderAction?: (action: PendingAction, text: string) => ReactNode | undefined; // custom action card
-  onDismissAction?: (actionId: string) => void;                    // dismiss on the default card
+  describeAction?: (action: PendingAction, text: string) => ActionDescription | undefined; // entry of an open action in the input bar
+  onDismissAction?: (actionId: string) => void;                    // X in the head of the open entry
   onLinkClick?: (href: string, label: string) => boolean;          // true = handled
   emptyState?: ReactNode;
   className?: string;                   // on the outer frame
@@ -436,19 +468,27 @@ With `role: "action"`, `renderAction(action, text)` can supply a form based on t
 See `packages/gallery/src/ChoiceCard.tsx` for a host example.
 
 The generic action has no outer frame or shadow. An open action shows the question above
-`texts.pendingAction` and an outlined button when `onDismissAction(actionId)` is available.
-The host sends an `action-resolved` event to finish the action. The question then appears
-in muted text with the outcome on the next line.
+`texts.pendingAction`. When `onDismissAction(actionId)` is available, the X in the head of its
+bar entry dismisses it; the generic card has no button of its own. The host sends an
+`action-resolved` event to finish the action. The question then appears in muted text with
+the outcome on the next line.
 
 - Approved actions show a check mark and the result. Without a result the fallback is
   `texts.actionApproved` ("approved"), also available as `approvedLabel` on `PendingActionCard`.
 - Dismissed actions show a cross and the reason supplied as a string result or as
   `result.reason`. Without a textual reason the fallback is `texts.actionDismissed` ("dismissed").
 
-With a composer, the panel docks open actions above it in chronological order. They inherit
-the transcript's font size and spacing and have no timestamp column. Without a composer
-they appear inline. Resolved actions return to their original place in the transcript.
-Moving an action out of the dock remounts it, so local component state and focus are lost.
+With a composer, every open action is an entry of the input bar (see ChatPanel), in
+chronological order, always with `attention`. It inherits the transcript's font size and
+has no timestamp column. The transcript leaves the open action out; without a composer it stays
+inline. Resolved actions return to their original place in the transcript. The panel renders
+the content, so local component state and focus are lost when the action resolves.
+
+`describeAction(action, text)` shapes the entry: `label` (default `texts.actionEntry`,
+"Action"), `icon` (default a bell), `count`, `summary` (default the action text, shown in the
+row only; a given summary also shows in the head of the open entry) and `order`.
+Return `undefined` for the defaults. Entries of the host (`ChatPanel` `bar`) and open actions
+share one bar and one sort order.
 
 #### Multi-party chats
 
@@ -709,6 +749,29 @@ quassel fills placeholders such as `{count}`, `{name}`, `{size}`, `{kind}`, `{mo
 itself. Model output, tool names and results are content supplied by the host and are not
 translated. The gallery's input and read-only demos offer `de` / `en` controls.
 
+The input bar reads its labels (`bar`, `barExpand`, `barCollapse`, `barMore`, `barMoreLabel`,
+`actionEntry`, `dismissAction`) from the `texts` of `ChatPanel`, while open actions get theirs
+from the `texts` of `ChatMessages`. Pass the same set to both.
+
+### Upgrading from 0.17
+
+The input bar replaces the action dock. The package and the stylesheet are updated together.
+
+- `data-chat="actions"` is gone. Styles and tests that targeted the dock use `data-chat="bar"`;
+  an open action is a button of the bar (`[data-bar="entry"]`) and its content sits in
+  `[data-bar="body"]`.
+- With a composer, an open action no longer renders in the transcript or in a dock but as an
+  attention entry of the bar. The generic card loses its own Dismiss button: `onDismissAction`
+  now sets the X in the head of the entry (`texts.dismissAction` is its accessible name).
+- The panel renders the action content, so it sits outside any React context that the host
+  provides only around `ChatMessages`. Provide such contexts above `ChatPanel`.
+- `ChatPanel` takes `texts`. A host with its own language set passes the same set there as to
+  `ChatMessages`; otherwise the bar keeps its English labels.
+- Without a composer nothing changes: open actions stay inline.
+- New: `ChatPanel` `bar`, `ChatBarEntry`, `useChatBarEntry`, `ChatMessages` `describeAction`
+  (`ActionDescription`), and the texts `actionEntry`, `bar`, `barExpand`, `barCollapse`,
+  `barMore`, `barMoreLabel`. No exported name was removed.
+
 ## Theming
 
 ### Variables
@@ -752,6 +815,7 @@ for the whole page or on a wrapper for one chat.
 | `--qsl-radius-sm`, `-md`, `-lg`, `-xl`, `-2xl` | single steps, otherwise from `--qsl-radius` | not set: `* 0.6`, `* 0.8`, `* 1`, `* 1.4`, `* 1.8` |
 | `--qsl-radius-panel` | cards, e.g. the action card | `17px` |
 | `--qsl-input-card-radius` | input card | not set: `--qsl-radius-xl` |
+| `--qsl-bar-radius` | top corners of the input bar | `12px` |
 | `--qsl-pill-background` | pill surface | `--qsl-background` |
 | `--qsl-pill-border` | pill edge | `--qsl-border` |
 | `--qsl-pill-shadow` | pill elevation | `--qsl-bar-shadow` |
@@ -772,7 +836,7 @@ for the whole page or on a wrapper for one chat.
 
 The chat shares a left edge for answers, steps, notices, actions and turn summaries.
 `ChatPanel` and `ChatMessages` accept the same `appearance` fields. Set them on the panel
-to include the composer and dock. Explicit options override inherited variables. Numbers
+to include the composer and the input bar. Explicit options override inherited variables. Numbers
 are pixels and strings are CSS lengths.
 
 | CSS variable | Option or use | Default |
@@ -1060,11 +1124,13 @@ pnpm build      # build stylesheet and gallery
 In Activity, expand groups to inspect steps and errors, compare all three system tones and
 switch between a running step and the waiting line. Layout includes day dividers and controls
 for timestamp position, side, spacing and frequency. Markdown shows a report with narrow and
-wide tables. Actions includes approved and dismissed examples and an interactive dock.
+wide tables. Actions includes approved and dismissed examples and open actions in the input bar.
+Input bar shows one entry, several entries, overflow behind "+ N" and an entry that waits for
+the user.
 Other demos cover read-only chats, tool labels and summaries, input with a simulated agent,
 team chats, themes and slots. The README images come from `packages/gallery/showcase.html`: scenes via
 `?scene=agent|details|questions|party|team|themes` (`questions` shows the actions: resolved actions
-in the transcript, two open ones in the dock above the composer; `actions` works too; in `agent`
+in the transcript, two open ones in the input bar above the composer; `actions` works too; in `agent`
 `run_tests` has been running for 1:40), dark with `&theme=dark`. `?scene=host` shows a host with
 its own base next to the default: 15px body text, custom radii and speech bubble through
 wrapper variables, popovers through `portalContainer` in the wrapper.

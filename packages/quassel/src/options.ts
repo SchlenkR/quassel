@@ -55,6 +55,43 @@ export interface ToolDescription {
   icon?: ReactNode;
 }
 
+/** How a host presents one open action as an entry of the input bar; a missing field keeps quassel's default. */
+export interface ActionDescription {
+  /** Default: texts.actionEntry. */
+  label?: string;
+  /** Default: a bell. */
+  icon?: ReactNode;
+  count?: number | string;
+  /** Default: the text of the action, in the row only; a given summary shows in the head of the open entry too. */
+  summary?: string;
+  /** Default 0, ascending; open actions are attention entries and always come first. */
+  order?: number;
+}
+
+/** One entry of the bar on the composer; ChatPanel takes them through `bar`. */
+export interface ChatBarEntry {
+  /** Stable while the entry exists: it keeps the entry's open state and the state of its content. */
+  id: string;
+  icon?: ReactNode;
+  label: string;
+  /** A number or a short text such as "3/7", in tabular figures after the label. */
+  count?: number | string;
+  /** One line after the label, cut with an ellipsis; while the entry is open it moves to the head of the content. */
+  summary?: string;
+  /** Default true; false keeps the summary out of the head of the open content, for content that states it itself. */
+  summaryInHead?: boolean;
+  /** The entry waits for the user: it comes first, shows in the accent color, colors the frame and opens itself when it appears. */
+  attention?: boolean;
+  /** Ascending, default 0; attention entries come before all others. */
+  order?: number;
+  /** An X in the head of the open content; the host removes the entry itself. */
+  onDismiss?: () => void;
+  /** Accessible name of the X; default texts.dismissAction. */
+  dismissLabel?: string;
+  /** Stays mounted while the entry is closed, so local state survives. */
+  content: ReactNode;
+}
+
 export interface MessageAction {
   id: string;
   label: string;

@@ -1,8 +1,10 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type Ref } from "react";
 import { cn } from "./ui/cn";
 import { ChatSendContext, createChatSendScope } from "./ChatSendContext";
-import { ChatActionDock } from "./ChatActionDock";
-import { appearanceStyle, type ChatAppearance } from "./options";
+import { ChatBar, sortedBarEntries, useBarOpen } from "./ChatBar";
+import { ChatBarContext, type ChatBarScope } from "./ChatBarContext";
+import { appearanceStyle, type ChatAppearance, type ChatBarEntry } from "./options";
+import type { ChatTexts } from "./texts";
 
 /**
  * Transcript with an overlaid composer. The frame measures the composer itself and gives the
@@ -17,6 +19,8 @@ export function ChatPanel({
   horizontalPadding,
   appearance,
   scrollOnSend = false,
+  bar,
+  texts,
 }: {
   children: ReactNode;
   /** The composer; it lies over the transcript, not below it. */
@@ -27,11 +31,26 @@ export function ChatPanel({
   horizontalPadding?: CSSProperties["paddingInline"];
   appearance?: ChatAppearance;
   scrollOnSend?: boolean;
+  /** Entries of the bar on the composer; open actions of ChatMessages join them. Needs a composer. */
+  bar?: readonly ChatBarEntry[];
+  texts?: Partial<ChatTexts>;
 }) {
   const root = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
-  const [dock, setDock] = useState<HTMLDivElement | null>(null);
   const hasComposer = composer !== undefined;
+  const [registered, setRegistered] = useState<ReadonlyMap<string, readonly ChatBarEntry[]>>(() => new Map());
+  const entries = useMemo(() => sortedBarEntries([...(hasComposer ? bar ?? [] : []), ...[...registered.values()].flat()]), [hasComposer, bar, registered]);
+  const barOpen = useBarOpen(entries);
+  const register = useCallback((source: string, next: readonly ChatBarEntry[]) =>
+    setRegistered((current) => current.get(source) === next ? current : new Map(current).set(source, next)), []);
+  const unregister = useCallback((source: string) => setRegistered((current) => {
+    if (!current.has(source)) return current;
+    const next = new Map(current);
+    next.delete(source);
+    return next;
+  }), []);
+  const active = entries.length > 0;
+  const scope = useMemo<ChatBarScope | undefined>(() => hasComposer ? { active, register, unregister } : undefined, [hasComposer, active, register, unregister]);
   const scrollOnSendRef = useRef(scrollOnSend);
   const [sendScope] = useState(() => createChatSendScope(scrollOnSendRef));
   useLayoutEffect(() => { scrollOnSendRef.current = scrollOnSend; }, [scrollOnSend]);
@@ -59,7 +78,7 @@ export function ChatPanel({
 
   return (
     <ChatSendContext.Provider value={sendScope}>
-    <ChatActionDock.Provider value={hasComposer ? dock : undefined}>
+    <ChatBarContext.Provider value={scope}>
     <div
       className={cn("qsl:@container/chat qsl:relative qsl:flex qsl:min-h-0 qsl:min-w-0 qsl:flex-col qsl:overflow-hidden", className)}
       data-chat="panel"
@@ -81,18 +100,12 @@ export function ChatPanel({
       {children}
       {hasComposer && (
         <div className="qsl:absolute qsl:inset-x-0 qsl:bottom-0 qsl:z-[5] qsl:chat-inset qsl:px-[var(--qsl-chat-inset)] qsl:pb-3.5 qsl:*:mx-auto qsl:*:max-w-[var(--qsl-chat-content-max-width,none)]" data-chat="composer" ref={composerRef}>
-          <div>
-            <div
-              className="qsl:-mx-[min(16px,var(--qsl-chat-inset))] qsl:max-h-[calc(var(--qsl-panel-height,100dvh)_/_2)] qsl:overflow-y-auto qsl:overscroll-contain qsl:px-[min(16px,var(--qsl-chat-inset))] qsl:pb-[var(--qsl-chat-message-gap,12px)] qsl:[-webkit-mask-image:linear-gradient(to_bottom,#000_calc(100%_-_var(--qsl-chat-message-gap,12px)),transparent)] qsl:[mask-image:linear-gradient(to_bottom,#000_calc(100%_-_var(--qsl-chat-message-gap,12px)),transparent)] qsl:empty:hidden"
-              data-chat="actions"
-              ref={setDock}
-            />
-          </div>
+          {active && <div><ChatBar entries={entries} onOpenChange={barOpen.setOpen} open={barOpen.open} texts={texts} /></div>}
           {composer}
         </div>
       )}
     </div>
-    </ChatActionDock.Provider>
+    </ChatBarContext.Provider>
     </ChatSendContext.Provider>
   );
 }

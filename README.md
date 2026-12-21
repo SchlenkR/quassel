@@ -20,10 +20,11 @@ in place of its steps, in front of the answer. See [Tool labels and icons](docs/
 
 ![The same steps as icons, chips and single lines](docs/images/details.png)
 
-**Pending actions.** Open actions sit above the composer. The default `PendingActionCard`
-places the question above the waiting hint and optional dismiss button. After approval or
-dismissal, the question appears in muted text above the result or reason in the transcript.
-Use `renderAction` to supply a form for a particular owner.
+**Pending actions.** Open actions sit in the input bar above the composer, together with
+the host's own entries (`ChatPanel` `bar`). The default `PendingActionCard` places the question
+above the waiting hint; an X in the bar dismisses it. After approval or dismissal, the question
+appears in muted text above the result or reason in the transcript. Use `renderAction` to supply
+a form for a particular owner and `describeAction` for the label and icon of its bar entry.
 
 **System messages.** Set `tone` on a system event or message to `"neutral"` (default),
 `"warning"` or `"error"`. The producer selects the tone. `renderSystemIcon(message)` on

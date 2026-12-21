@@ -142,7 +142,7 @@ test("step detail remains independent and can show steps from earlier turns", ()
   assert.equal(container.querySelector("[data-step]"), null);
 });
 
-test("pending actions survive a new question, inline and docked; current system messages remain visible", () => {
+test("pending actions survive a new question, inline and in the bar; current system messages remain visible", () => {
   const pending: Message = { key: "p", role: "action", text: "Choose a source", action: { actionId: "p", owner: null, payload: {} } };
   const messages = [oldQuestion, pending, oldAnswer, question, { key: "s", role: "system" as const, text: "Request failed" }];
   render(messages);
@@ -152,7 +152,7 @@ test("pending actions survive a new question, inline and docked; current system 
     composer: createElement("textarea"),
     children: createElement(ChatMessages, { messages, transcriptMode: "latest", announce: false }),
   })));
-  assert.match(container.querySelector("[data-chat=actions]")?.textContent ?? "", /Choose a source/);
+  assert.match(container.querySelector("[data-chat=bar]")?.textContent ?? "", /Choose a source/);
   assert.doesNotMatch(text(), /Choose a source/);
   assert.match(text(), /Old question.*Old answer/);
   render(messages.map((message) => message === pending ? { ...pending, action: { ...pending.action!, status: "dismissed" } } : message));

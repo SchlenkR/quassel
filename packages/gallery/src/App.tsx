@@ -15,6 +15,7 @@ import {
   type Message,
   type QuasselButtonProps,
 } from "@schlenkr/quassel";
+import { BarDemo } from "./BarDemo";
 import { ChoiceCard } from "./ChoiceCard";
 import { useFakeAgent } from "./fakeAgent";
 import { actions, activity, report, research, steps } from "./samples";
@@ -33,7 +34,8 @@ const DEMOS = [
   { id: "fences", title: "Custom code blocks", note: "Render a progress meter from Markdown" },
   { id: "files", title: "Files without text", note: "Send a file from an external picker" },
   { id: "pill-details", title: "Standalone pill", note: "Show previews outside the input" },
-  { id: "actions", title: "Actions", note: "Pending actions above the composer" },
+  { id: "actions", title: "Actions", note: "Open actions in the input bar" },
+  { id: "bar", title: "Input bar", note: "Entries on the composer" },
   { id: "team", title: "Team chat", note: "Authors, threads, reactions, mentions" },
   { id: "themes", title: "Themes", note: "Only --qsl-* overridden" },
   { id: "slots", title: "Slots", note: "Custom buttons through QuasselProvider" },
@@ -98,6 +100,7 @@ export function App() {
         {demo === "files" && <ExternalFileDemo />}
         {demo === "pill-details" && <PillDetailsDemo />}
         {demo === "actions" && <ActionDemo />}
+        {demo === "bar" && <BarDemo />}
         {demo === "team" && <TeamDemo />}
         {demo === "themes" && <ThemeDemo />}
         {demo === "slots" && <SlotDemo />}
@@ -292,10 +295,11 @@ function ActionDemo() {
     dispatch({ kind: "action", actionId: crypto.randomUUID(), owner: null, text: `Apply "${text}" as is?`, payload: {}, at });
   };
   return (
-    <Stage note="Open actions sit above the composer. Approved and dismissed actions stay in the transcript. Send a message to add another action." title="Actions">
+    <Stage note="Open actions are attention entries in the input bar. Approved and dismissed actions stay in the transcript. Send a message to add another action." title="Actions">
       <ChatPanel className="panel" composer={<ChatInputToolbar onSend={ask} rows={1} />} maxWidth={760}>
         <ChatMessages
           messages={messages}
+          describeAction={(action) => action.owner === "choice" ? { label: "Question" } : undefined}
           onDismissAction={(actionId) => resolve(actionId, "dismissed", null)}
           renderAction={(action, text) => action.owner === "choice" && !action.status
             ? <ChoiceCard action={action} onChoose={(option) => resolve(action.actionId, "approved", option)} text={text} />

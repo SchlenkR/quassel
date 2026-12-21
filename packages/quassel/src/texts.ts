@@ -55,6 +55,12 @@ export interface ChatTexts {
   dismissAction: string;
   actionDismissed: string;
   actionFailed: string;
+  actionEntry?: string;
+  bar?: string;
+  barExpand?: string;
+  barCollapse?: string;
+  barMore?: string;
+  barMoreLabel?: string;
   clipboardUnavailable: string;
   transcript: string;
   attachments: string;
@@ -148,6 +154,12 @@ export const englishTexts: Required<ChatTexts> = {
   dismissAction: "Dismiss",
   actionDismissed: "dismissed",
   actionFailed: "Action failed",
+  actionEntry: "Action",
+  bar: "Input bar",
+  barExpand: "Expand",
+  barCollapse: "Collapse",
+  barMore: "+ {count}",
+  barMoreLabel: "{count} more entries",
   clipboardUnavailable: "The clipboard is not available",
   transcript: "Chat history",
   attachments: "Attachments",
@@ -237,6 +249,12 @@ export const germanTexts: Required<ChatTexts> = {
   dismissAction: "Verwerfen",
   actionDismissed: "verworfen",
   actionFailed: "Aktion fehlgeschlagen",
+  actionEntry: "Aktion",
+  bar: "Eingabeleiste",
+  barExpand: "Aufklappen",
+  barCollapse: "Einklappen",
+  barMore: "+ {count}",
+  barMoreLabel: "{count} weitere Einträge",
   clipboardUnavailable: "Die Zwischenablage ist nicht verfügbar",
   transcript: "Chatverlauf",
   attachments: "Anhänge",

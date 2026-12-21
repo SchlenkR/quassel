@@ -1,6 +1,5 @@
 import { cn } from "./ui/cn";
-import { type CSSProperties, ReactNode, type RefObject, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { type CSSProperties, ReactNode, type RefObject, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Dialog } from "@base-ui/react/dialog";
 import { createChatScroll, defaultJumpToEndThreshold } from "./chat-scroll";
 import { ChatAnnouncement, ChatAttachment, ChatAuthor, ChatCard, ChatThread, ChatTurn, DetailMode, Message, PendingAction, prettyJson, stepState, ToolInfo, TranscriptMode } from "./types";
@@ -10,14 +9,14 @@ import { authorOf, Divider, PartyMessage, type PartyHooks } from "./PartyMessage
 import { StepPopover, stepPopoverOrigin, type StepPopoverOrigin } from "./StepPopover";
 import { PendingActionCard } from "./PendingActionCard";
 import { attachmentDownloadUrl, formatAttachmentSize } from "./attachments";
-import { CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CircleAlertIcon, LayersIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
-import { appearanceStyle, timestampStyle, type ChatAppearance, type TimestampOptions, type CodeBlockOptions, type BubbleOptions, type MessageActionsOptions, type ToolDescription } from "./options";
+import { BellIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CircleAlertIcon, LayersIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
+import { appearanceStyle, timestampStyle, type ActionDescription, type ChatAppearance, type ChatBarEntry, type TimestampOptions, type CodeBlockOptions, type BubbleOptions, type MessageActionsOptions, type ToolDescription } from "./options";
 import { StepIcon } from "./StepIcon";
 import { clockFormatter, createTimeline, messageDate, type Timestamp } from "./timestamps";
 import { formatElapsed, useElapsed } from "./elapsed";
 import { MessageActions, type FooterState, type MessageFooter } from "./MessageActions";
 import { ChatSendContext } from "./ChatSendContext";
-import { ChatActionDock } from "./ChatActionDock";
+import { ChatBarContext } from "./ChatBarContext";
 import { announce as announceText } from "./announce";
 import { useQuasselComponents, useQuasselPortalContainer } from "./QuasselProvider";
 
@@ -58,6 +57,8 @@ const chipInteractiveClasses = "qsl:cursor-pointer qsl:hover:border-border qsl:h
 const collapseAtBottomFrom = 11;
 
 const maxAnnouncementsAtOnce = 2;
+
+const noEntries: readonly ChatBarEntry[] = [];
 
 const defaultGroupWithin = 5 * 60_000;
 
@@ -145,6 +146,7 @@ export function ChatMessages({
   renderTurnSummary,
   renderSystemIcon,
   renderAction,
+  describeAction,
   onDismissAction,
   onLinkClick,
   emptyState,
@@ -203,6 +205,8 @@ export function ChatMessages({
   renderSystemIcon?: (message: Message) => ReactNode | undefined;
   /** Rendering of a pending action by its owner; undefined = generic card. */
   renderAction?: (action: PendingAction, text: string) => ReactNode | undefined;
+  /** Label, icon, count and summary of an open action in the input bar; undefined = quassel's defaults. */
+  describeAction?: (action: PendingAction, text: string) => ActionDescription | undefined;
   onDismissAction?: (actionId: string) => void;
   /** Intercepts clicks on Markdown links; true = handled, the browser does not follow. */
   onLinkClick?: LinkClickHandler;
@@ -304,7 +308,9 @@ export function ChatMessages({
   useLayoutEffect(() => { endThreshold.current = jumpToEndThreshold; }, [jumpToEndThreshold]);
   const [scroll] = useState(() => createChatScroll((following) => setShowJumpToEnd(!following), () => endThreshold.current));
   const sendScope = useContext(ChatSendContext);
-  const dock = useContext(ChatActionDock);
+  const bar = useContext(ChatBarContext);
+  const inBar = bar !== undefined;
+  const barSource = useId();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (!showTimestamps || timestampOptions?.format !== "relative") return;
@@ -387,7 +393,7 @@ export function ChatMessages({
   const active = running ? currentActivity(messages) : undefined;
   const visible = useMemo(
     () => selected.filter((message) => {
-      if (dock !== undefined && isOpenAction(message)) {
+      if (inBar && isOpenAction(message)) {
         return false;
       }
       if (detailMode === "current" && isStep(message)) {
@@ -399,9 +405,32 @@ export function ChatMessages({
       }
       return detailMode !== "off" || !isStep(message);
     }),
-    [selected, detailMode, active, dock, multiParty],
+    [selected, detailMode, active, inBar, multiParty],
   );
-  const openActions = dock ? messages.filter(isOpenAction) : [];
+  const markdown = (content: ReactNode) => (
+    <MarkdownMentions currentUserId={currentUserId}><MarkdownLinks onLinkClick={onLinkClick}><MarkdownCodeBlocks options={codeBlockOptions} texts={allTexts}>{content}</MarkdownCodeBlocks></MarkdownLinks></MarkdownMentions>
+  );
+  const openActions = useMemo(() => inBar ? messages.filter(isOpenAction) : [], [inBar, messages]);
+  const barEntries = useMemo<readonly ChatBarEntry[]>(() => openActions.length === 0 ? noEntries : openActions.map((message) => {
+    const description = describeAction?.(message.action, message.text);
+    return {
+      id: `action:${message.action.actionId}`,
+      icon: description?.icon ?? <BellIcon />,
+      label: description?.label ?? allTexts.actionEntry,
+      count: description?.count,
+      summary: description?.summary ?? message.text,
+      summaryInHead: description?.summary !== undefined,
+      attention: true,
+      order: description?.order,
+      onDismiss: onDismissAction ? () => onDismissAction(message.action.actionId) : undefined,
+      dismissLabel: allTexts.dismissAction,
+      content: markdown(<ActionContent action={message.action} renderAction={renderAction} text={message.text} texts={allTexts} />),
+    };
+  }), [openActions, describeAction, onDismissAction, renderAction, texts, onLinkClick, codeBlockOptions, currentUserId]);
+  const registerBar = bar?.register;
+  const unregisterBar = bar?.unregister;
+  useLayoutEffect(() => registerBar?.(barSource, barEntries), [registerBar, barSource, barEntries]);
+  useLayoutEffect(() => () => unregisterBar?.(barSource), [unregisterBar, barSource]);
 
   let showWaiting = !active || !visible.includes(active);
   const blocks: ReactNode[] = [];
@@ -677,7 +706,7 @@ export function ChatMessages({
         className={cn(
           "qsl:min-h-0 qsl:flex-1 qsl:cursor-default qsl:overflow-y-auto qsl:overscroll-contain qsl:text-body qsl:text-foreground",
           "qsl:[--qsl-fade-edge:calc(100%_-_var(--qsl-composer-height,0px))]",
-          openActions.length > 0 && "qsl:[--qsl-fade-overlap:0px]",
+          bar?.active && "qsl:[--qsl-fade-overlap:0px]",
           "qsl:[-webkit-mask-image:linear-gradient(to_bottom,#000_calc(var(--qsl-fade-edge)_-_40px),transparent_calc(var(--qsl-fade-edge)_+_var(--qsl-fade-overlap,16px)))]",
           "qsl:[mask-image:linear-gradient(to_bottom,#000_calc(var(--qsl-fade-edge)_-_40px),transparent_calc(var(--qsl-fade-edge)_+_var(--qsl-fade-overlap,16px)))]",
           "qsl:in-data-[tone=material]:p-0",
@@ -733,20 +762,10 @@ export function ChatMessages({
           </Button>
         </div>
       )}
-      {dock && openActions.length > 0 && createPortal(
-        <div className="qsl:flex qsl:flex-col qsl:gap-[var(--qsl-chat-message-gap,12px)] qsl:text-body qsl:text-foreground" style={appearanceStyle(appearance)}>
-          {openActions.map((message) => (
-            <div key={message.key}>
-              <ActionContent action={message.action} onDismissAction={onDismissAction} renderAction={renderAction} text={message.text} texts={allTexts} />
-            </div>
-          ))}
-        </div>,
-        dock,
-      )}
     </div>
   );
 
-  return <MarkdownMentions currentUserId={currentUserId}><MarkdownLinks onLinkClick={onLinkClick}><MarkdownCodeBlocks options={codeBlockOptions} texts={allTexts}>{transcript}</MarkdownCodeBlocks></MarkdownLinks></MarkdownMentions>;
+  return markdown(transcript);
 }
 
 /** Consecutive steps as chips side by side; the line wraps when space runs out. */

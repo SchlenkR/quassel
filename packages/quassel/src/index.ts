@@ -9,6 +9,7 @@ export type { ChatTexts } from "./texts";
 export { defaultTexts, englishTexts, germanTexts, fillText } from "./texts";
 export { ChatMessages } from "./ChatMessages";
 export { ChatPanel } from "./ChatPanel";
+export { useChatBarEntry, type ChatBarEntryState } from "./ChatBarContext";
 export { ChatInputToolbar, type ChatInputHandle, type ToolbarAction } from "./ChatInputToolbar";
 export { DetailModeSwitch, DETAIL_MODES, detailModeLabel } from "./DetailModeSwitch";
 export { TranscriptModeSwitch } from "./TranscriptModeSwitch";
@@ -29,7 +30,7 @@ export {
   MAX_CHAT_ATTACHMENTS, MAX_CHAT_ATTACHMENT_BYTES,
 } from "./attachments";
 export type {
-  ChatAppearance, TimestampOptions, CodeBlockOptions, BubbleOptions, ToolDescription, MessageAction, MessageActionsOptions, SendShortcut, ChatMicrophone, MicrophonePress,
+  ChatAppearance, TimestampOptions, CodeBlockOptions, BubbleOptions, ToolDescription, ActionDescription, ChatBarEntry, MessageAction, MessageActionsOptions, SendShortcut, ChatMicrophone, MicrophonePress,
 } from "./options";
 export { appearanceStyle } from "./options";
 export {

@@ -96,6 +96,7 @@ function ActionScene() {
       <ChatPanel className="showcase-panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} texts={texts} />}>
         <ChatMessages
           messages={messages}
+          describeAction={(action) => action.owner === "choice" ? { label: "Question" } : undefined}
           onDismissAction={(actionId) => dispatch({ kind: "action-resolved", actionId, status: "dismissed", result: null })}
           renderAction={(action, text) => action.owner === "choice" && !action.status
             ? <ChoiceCard action={action} onChoose={(option) => dispatch({ kind: "action-resolved", actionId: action.actionId, status: "approved", result: option })} text={text} />

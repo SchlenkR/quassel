@@ -84,7 +84,7 @@ test("messages, input and pending action buttons use body text and notices use t
     composer: createElement(ChatInputToolbar, { onSend: () => {}, attachments: false }),
     children: createElement(ChatMessages, { messages, announce: false, onDismissAction: () => {} }),
   })));
-  for (const selector of ["textarea", '[data-chat="actions"] [data-action="open"]', '[data-chat="actions"] button']) {
+  for (const selector of ["textarea", '[data-chat="bar"] [data-action="open"]', '[data-chat="bar"] button']) {
     assert.ok(container.querySelector(selector)?.classList.contains("qsl:text-body"), selector);
   }
   assert.ok(container.querySelector('[data-message="system"]')?.classList.contains("qsl:text-small"));

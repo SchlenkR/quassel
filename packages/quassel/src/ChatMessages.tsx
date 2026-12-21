@@ -652,12 +652,17 @@ export function ChatMessages({
   if (trailingTurn) pushSummary(trailingTurn);
   closeGroup();
 
-  if (running && (working != null || showWaiting)) {
-    pushBlock("working", "working", working ?? (
+  // The slot stays while running, so the signal coming and going never moves the transcript.
+  if (running && working !== false) {
+    pushBlock("working", "working", working ?? (showWaiting ? (
       <div className="qsl:flex qsl:min-h-[24px] qsl:items-center qsl:text-small qsl:text-muted-foreground" data-chat="working" role="status">
         <span className="qsl:text-wave">{allTexts.working}</span>
       </div>
-    ));
+    ) : (
+      <div aria-hidden className="qsl:flex qsl:min-h-[24px] qsl:items-center" data-chat="working-dot">
+        <span className="qsl:size-[6px] qsl:rounded-full qsl:bg-muted-foreground qsl:opacity-60" />
+      </div>
+    )));
   }
 
   const transcript = (

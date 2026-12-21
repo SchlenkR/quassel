@@ -57,6 +57,18 @@ test("the default signal follows waiting, a step, streaming text and completion"
   assert.equal(status(), null);
 });
 
+test("the working slot keeps its place while the signal moves to a step or text and back", () => {
+  const slot = () => container.querySelectorAll("[data-chat-block=working]").length;
+  const complete = applyEvent(tools, { kind: "tool-result", id: "check", result: "ok" });
+  for (const messages of [tools, complete, applyEvent(complete, { kind: "text", cursor, delta: "Line" })]) {
+    render(messages);
+    assert.equal(slot(), 1);
+    assert.equal(status() === null, container.querySelector("[data-chat=working-dot]") !== null);
+  }
+  render(tools, { running: false });
+  assert.equal(slot(), 0);
+});
+
 test("only the active label waves, except for the pulse in icons mode", () => {
   for (const messages of [tools, applyEvent([], { kind: "thinking", delta: "Compare" })]) {
     for (const detailMode of ["current", "chips", "compact", "full", "grouped", "icons"] as const) {

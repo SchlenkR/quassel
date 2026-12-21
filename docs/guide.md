@@ -316,7 +316,7 @@ a vertical guide under the icon. Headers and rows are at least 24px high.
 
 While `running`, the active step has a moving highlight on its label. In an open group the
 highlight moves to the step row. In `icons` mode only the active icon pulses. A streaming
-answer has a narrow caret. With neither visible, a status row shows `texts.working` ("Working ...") with the same highlight.
+answer has a narrow caret. With neither visible, a status row shows `texts.working` ("Working ...") with the same highlight. The row keeps its place for the whole run: while a step or text carries the signal, a small dot stands in it, so the transcript does not move when the signal changes place.
 Reduced motion and forced colors keep the indicators static. Set `--qsl-wave-base`,
 `--qsl-wave-highlight` and `--qsl-wave-duration` (default `1.4s`) to adjust the wave.
 

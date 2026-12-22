@@ -1198,20 +1198,22 @@ function Bubble({
       <MessageActions contentRef={textRef} message={message} options={messageActions} side={side} texts={texts} footer={footer} />
     </div>
   );
-  const fullBackground = message.role === "user" && bubbleOptions?.userBackgroundFullWidth === true;
+  const userWidth = message.role === "user" ? bubbleOptions?.userBackgroundFullWidth : undefined;
+  const fullBackground = userWidth === true;
+  const fixedWidth = typeof userWidth === "boolean" ? undefined : userWidth;
   const surfaceClasses = message.bubble
     ? "qsl:rounded-lg"
     : "qsl:rounded-[var(--qsl-bubble-radius,10px)] qsl:border qsl:border-border qsl:bg-secondary qsl:in-data-[tone=material]:rounded-[var(--qsl-bubble-radius,9px)] qsl:in-data-[tone=material]:border-glass-edge/20 qsl:in-data-[tone=material]:bg-primary/15";
   return <div className="qsl:group/message qsl:relative">
     <div data-chat-text-cursor={cursor} className={cn("qsl:relative qsl:flex", side === "end" ? "qsl:justify-end" : "qsl:justify-start")}
-      data-message={message.role === "user" && !message.bubble && variant === "default" ? "user" : "bubble"} data-side={side} data-background-width={fullBackground ? "full" : "content"}>
+      data-message={message.role === "user" && !message.bubble && variant === "default" ? "user" : "bubble"} data-side={side} data-background-width={fullBackground ? "full" : fixedWidth === undefined ? "content" : "fixed"}>
       {fullBackground && <div aria-hidden="true" className={cn("qsl:pointer-events-none qsl:absolute qsl:inset-0", surfaceClasses)} data-chat="bubble-background" style={{ background: message.bubble?.color }} />}
       <div className={cn(bubbleBodyClasses, !fullBackground && surfaceClasses, fullBackground && !message.bubble && "qsl:border qsl:border-transparent", message.bubble
         ? "qsl:text-white qsl:[--qsl-scroll-cover:var(--qsl-primary)]"
         : "qsl:text-foreground qsl:[--qsl-scroll-cover:var(--qsl-secondary)]")}
         data-chat="bubble-content"
         data-tone={message.bubble ? "on-color" : undefined}
-        style={{ background: fullBackground ? undefined : message.bubble?.color, maxWidth: bubbleOptions?.maxWidth }}>
+        style={{ background: fullBackground ? undefined : message.bubble?.color, width: fixedWidth, maxWidth: bubbleOptions?.maxWidth ?? (fixedWidth === undefined ? undefined : "100%") }}>
         {content}
       </div>
     </div>

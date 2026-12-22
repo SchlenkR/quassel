@@ -46,6 +46,23 @@ test("user backgrounds fit their text by default and span the row on request wit
   assert.equal(container.querySelector<HTMLElement>('[data-chat="bubble-content"]')?.style.maxWidth, "240px");
 });
 
+test("a user background width gives short and long messages the same box, also on narrow surfaces", () => {
+  render({ bubbleOptions: { userBackgroundFullWidth: "80%" } });
+  const user = container.querySelector<HTMLElement>('[data-message="user"]')!;
+  const content = user.querySelector<HTMLElement>('[data-chat="bubble-content"]')!;
+  assert.equal(user.dataset.backgroundWidth, "fixed");
+  assert.equal(user.dataset.side, "end");
+  assert.equal(user.querySelector('[data-chat="bubble-background"]'), null);
+  assert.equal(content.style.width, "80%");
+  assert.equal(content.style.maxWidth, "100%");
+  assert.ok(content.classList.contains("qsl:bg-secondary"));
+  render({ bubbleOptions: { userBackgroundFullWidth: "80%", maxWidth: 600, variant: "bubbles" } });
+  assert.equal(container.querySelector<HTMLElement>('[data-side="end"] [data-chat="bubble-content"]')?.style.maxWidth, "600px");
+  assert.equal(container.querySelector<HTMLElement>('[data-side="start"] [data-chat="bubble-content"]')?.style.width, "");
+  render({ bubbleOptions: { userBackgroundFullWidth: false } });
+  assert.equal(container.querySelector<HTMLElement>('[data-chat="bubble-content"]')?.style.width, "");
+});
+
 test("the default user bubble keeps its surface, padding and width limit", () => {
   render();
   const bubble = container.querySelector("[data-message=user] [data-chat=bubble-content]")!;

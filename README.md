@@ -183,7 +183,8 @@ size. `Markdown` uses the same typography in answers and standalone documents.
 
 User message backgrounds fit their text by default, with one uniform corner radius
 (`--qsl-bubble-radius`) and a compact padding (`--qsl-bubble-padding-x`, `--qsl-bubble-padding-y`).
-`bubbleOptions={{ userBackgroundFullWidth: true }}` fills the available row instead.
+`bubbleOptions={{ userBackgroundFullWidth: true }}` fills the available row instead, and a width
+such as `"80%"` gives short and long messages the same box.
 
 ### Transcript layout
 

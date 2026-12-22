@@ -12,7 +12,7 @@ export type ChatBarOpen = { readonly entry: string } | "list" | undefined;
 const entryMinWidth = 128;
 const moreWidth = 56;
 
-const entryClasses = "qsl:flex qsl:min-w-0 qsl:flex-[1_1_0] qsl:cursor-pointer qsl:items-center qsl:gap-[8px] qsl:pr-[10px] qsl:pl-[12px] qsl:text-left qsl:not-first:border-l qsl:border-border-soft qsl:transition-colors qsl:outline-none qsl:hover:bg-foreground/5 qsl:aria-expanded:bg-secondary qsl:data-[selected=true]:bg-secondary qsl:focus-visible:bg-secondary qsl:focus-visible:shadow-[inset_0_-2px_0_var(--qsl-muted-foreground)]";
+const entryClasses = "qsl:flex qsl:min-w-0 qsl:flex-[1_1_0] qsl:cursor-pointer qsl:items-center qsl:gap-[8px] qsl:pr-[10px] qsl:pl-[12px] qsl:text-left qsl:not-first:border-l qsl:border-border-soft qsl:transition-colors qsl:outline-none qsl:hover:bg-foreground/5 qsl:aria-expanded:bg-secondary qsl:data-[selected=true]:bg-secondary qsl:focus-visible:bg-secondary qsl:focus-visible:ring-2 qsl:focus-visible:ring-ring qsl:focus-visible:ring-inset";
 const listItemClasses = "qsl:flex qsl:h-[28px] qsl:text-small qsl:w-full qsl:cursor-pointer qsl:items-center qsl:gap-[8px] qsl:rounded-md qsl:px-[6px] qsl:text-left qsl:outline-none qsl:hover:bg-secondary qsl:focus-visible:bg-secondary";
 const iconClasses = "qsl:flex qsl:flex-none qsl:[&>svg]:size-[14px]";
 

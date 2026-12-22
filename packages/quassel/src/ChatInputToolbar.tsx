@@ -517,7 +517,7 @@ export function ChatInputToolbar({
           {actionButtons}
           {toolbarLeft}
         </div>
-        <div className={cn(toolbarSideClasses, "qsl:in-data-[tone=overseer-details]:flex-1", inline || toolbar ? "qsl:flex-none" : "qsl:flex-[0_1_auto]")}>
+        <div className={cn(toolbarSideClasses, card && "qsl:gap-[6px]", "qsl:in-data-[tone=overseer-details]:flex-1", inline || toolbar ? "qsl:flex-none" : "qsl:flex-[0_1_auto]")}>
           {toolbarRight}
           {!toolbar && sendButtons}
         </div>

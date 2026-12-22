@@ -308,11 +308,14 @@ The parts sit in `data-chat="answer-part"` inside the answer. `--qsl-chat-answer
 or, above and aside, a new timestamp after a pause in `"turns"` mode starts a new answer.
 
 `bubbleOptions.userBackgroundFullWidth` defaults to `false` so the background fits the
-content. Set it to `true` for a background across the available message row. The content
+content. Set it to a width such as `"80%"` to give the box of every user message that width
+of the message row: it stays on its side, the text starts at its left edge and wraps inside,
+and narrow surfaces keep the same share. `bubbleOptions.maxWidth` still limits it.
+Set it to `true` for a background across the available message row. The content then
 keeps its normal width, `bubbleOptions.maxWidth`, alignment and sender label. `variant: "plain"` and contributions made plain through `owner` stay plain.
 Assistant bubbles and custom bubble colors retain their existing behavior. A full background
 uses `data-chat="bubble-background"`, its content `data-chat="bubble-content"`; the message
-row carries `data-background-width="full"` or `"content"` when rendered as a bubble.
+row carries `data-background-width="full"`, `"fixed"` or `"content"` when rendered as a bubble.
 
 Transcript modes: `all` (the default) shows every message. `latest` keeps every user input and shows at most
 one non-empty assistant message between two user messages: the last one. The same rule applies
@@ -632,7 +635,7 @@ reader instructions. Its `{suggestion}` placeholder contains the active prompt.
 
 `layout="card"` (the default) is one frame with 12px corners (`--qsl-input-card-radius`): attachment chips
 on top, the text, and one row of controls without a separator line. The text has 11px side padding;
-the row has 5px padding and 2px between controls. Controls are 26px squares with 6px corners
+the row has 5px padding and 2px between controls on the left, 6px on the right. Controls are 26px squares with 6px corners
 (`--qsl-input-control-radius`) and 16px icons, the send button is the filled primary one with an
 up arrow, and a running turn with an empty draft shows the stop button in its place. Attachments are 24px
 chips with a thumbnail (images) or a file icon, the name, and a remove button; a failed or still

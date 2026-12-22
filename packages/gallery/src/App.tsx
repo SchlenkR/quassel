@@ -136,7 +136,7 @@ const layoutMessages = [...research, ...steps.map((message) => ({
 }))];
 
 function LayoutDemo() {
-  const [fullWidth, setFullWidth] = useState(false);
+  const [userWidth, setUserWidth] = useState<"content" | "80%" | "full">("content");
   const [position, setPosition] = useState<"below" | "above" | "aside">("below");
   const [align, setAlign] = useState<"start" | "end" | "message">("end");
   const [show, setShow] = useState<"turns" | "all">("turns");
@@ -145,7 +145,9 @@ function LayoutDemo() {
   return (
     <Stage title="Layout" note="Times sit below the newest prompt and answer, others appear on hover. Above and aside show them at turn starts, after pauses and on new days." head={
       <div className="layout-controls">
-        <label><input type="checkbox" checked={fullWidth} onChange={(event) => setFullWidth(event.target.checked)} />Full row background</label>
+        <label>User background<select value={userWidth} onChange={(event) => setUserWidth(event.target.value as typeof userWidth)}>
+          <option value="content">Fits the text</option><option value="80%">80% of the row</option><option value="full">Full row</option>
+        </select></label>
         <label>Timestamps<select disabled={position === "below"} value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
           <option value="turns">Turn starts and pauses</option><option value="all">Every block</option>
         </select></label>
@@ -159,7 +161,7 @@ function LayoutDemo() {
         <label>Indent<input type="range" min={0} max={48} value={indent} onChange={(event) => setIndent(Number(event.target.value))} />{indent} px</label>
       </div>
     }>
-      <ChatMessages messages={layoutMessages} detailMode="grouped" showTimestamps bubbleOptions={{ userBackgroundFullWidth: fullWidth }}
+      <ChatMessages messages={layoutMessages} detailMode="grouped" showTimestamps bubbleOptions={{ userBackgroundFullWidth: userWidth === "80%" ? userWidth : userWidth === "full" }}
         timestampOptions={{ position, align, show, gap, indent, timeZone: "UTC", showDaySeparators: true }} />
     </Stage>
   );

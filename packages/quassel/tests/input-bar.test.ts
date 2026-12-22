@@ -332,13 +332,11 @@ test("two entries with the same id are an error", () => {
   }
 });
 
-test("entries rest on a quiet surface, hover and focus change the surface, and no entry draws a ring", () => {
+test("entries rest on a quiet surface, hover changes the surface, and keyboard focus draws one inset ring, never a line at one edge", () => {
   show([entry("a"), entry("b")]);
-  for (const element of [...entries(), toggle()]) {
-    assert.doesNotMatch(element.className.replace(/qsl:focus-visible:ring-3 qsl:focus-visible:ring-ring\/50/, ""), /outline-(?!none)|\bqsl:ring/);
-  }
+  for (const element of [...entries(), toggle()]) assert.doesNotMatch(element.className, /outline-(?!none)|\bqsl:ring|shadow-\[inset/);
   const first = entries()[0];
   assert.ok(first.classList.contains("qsl:hover:bg-foreground/5"));
-  assert.ok(first.classList.contains("qsl:focus-visible:bg-secondary"));
+  for (const name of ["bg-secondary", "ring-2", "ring-ring", "ring-inset"]) assert.ok(first.classList.contains(`qsl:focus-visible:${name}`), name);
   assert.ok(first.classList.contains("qsl:aria-expanded:bg-secondary"));
 });

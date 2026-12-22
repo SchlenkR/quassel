@@ -38,7 +38,8 @@ export interface CodeBlockOptions {
 }
 
 export interface BubbleOptions {
-  userBackgroundFullWidth?: boolean;
+  /** `true` spans the message row; a width such as "80%" gives every user bubble that width of the row. Default: fits the text. */
+  userBackgroundFullWidth?: boolean | CSSProperties["width"];
   variant?: "default" | "plain" | "bubbles";
   maxWidth?: CSSProperties["maxWidth"];
   userSide?: "start" | "end";

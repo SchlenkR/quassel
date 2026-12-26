@@ -31,8 +31,9 @@ const carets = () => container.querySelectorAll("[data-streaming]");
 test("the default signal follows waiting, a step, streaming text and completion", () => {
   render([], { texts: { working: "Preparing" } });
   assert.equal(status()?.textContent, "Preparing");
+  assert.equal(status()?.getAttribute("role"), "status");
   assert.ok(status()?.classList.contains("qsl:min-h-[24px]"));
-  assert.equal(waves().length, 1);
+  assert.equal(waves().length, 0);
   assert.equal(carets().length, 0);
   render(tools);
   assert.equal(status(), null);
@@ -59,10 +60,15 @@ test("the default signal follows waiting, a step, streaming text and completion"
 
 test("the working slot keeps its place while the signal moves to a step or text and back", () => {
   const slot = () => container.querySelectorAll("[data-chat-block=working]").length;
+  const animation = () => container.querySelector("[data-chat-block=working] canvas");
   const complete = applyEvent(tools, { kind: "tool-result", id: "check", result: "ok" });
+  render([]);
+  const first = animation();
+  assert.ok(first);
   for (const messages of [tools, complete, applyEvent(complete, { kind: "text", cursor, delta: "Line" })]) {
     render(messages);
     assert.equal(slot(), 1);
+    assert.equal(animation(), first);
     assert.equal(status() === null, container.querySelector("[data-chat=working-dot]") !== null);
   }
   render(tools, { running: false });

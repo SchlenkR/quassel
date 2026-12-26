@@ -12,6 +12,8 @@ import { attachmentDownloadUrl, formatAttachmentSize } from "./attachments";
 import { BellIcon, CheckIcon, ChevronDownIcon, ChevronRightIcon, ChevronUpIcon, CircleAlertIcon, LayersIcon, RefreshCwIcon, TriangleAlertIcon } from "lucide-react";
 import { appearanceStyle, timestampStyle, type ActionDescription, type ChatAppearance, type ChatBarEntry, type TimestampOptions, type CodeBlockOptions, type BubbleOptions, type MessageActionsOptions, type ToolDescription } from "./options";
 import { StepIcon } from "./StepIcon";
+import { ActivityIndicator } from "./working/ActivityIndicator";
+import type { ActivityScene } from "./working/kit";
 import { clockFormatter, createTimeline, messageDate, type Timestamp } from "./timestamps";
 import { formatElapsed, useElapsed } from "./elapsed";
 import { MessageActions, type FooterState, type MessageFooter } from "./MessageActions";
@@ -62,7 +64,7 @@ const noEntries: readonly ChatBarEntry[] = [];
 
 const defaultGroupWithin = 5 * 60_000;
 
-const bubbleBodyClasses = "qsl:relative qsl:max-w-[86%] qsl:px-[var(--qsl-bubble-padding-x,10px)] qsl:py-[var(--qsl-bubble-padding-y,3px)] qsl:text-body qsl:[overflow-wrap:anywhere] qsl:@max-[620px]/chat:max-w-full";
+const bubbleBodyClasses = "qsl:relative qsl:max-w-[86%] qsl:px-[var(--qsl-bubble-padding-x,12px)] qsl:py-[var(--qsl-bubble-padding-y,6px)] qsl:text-body qsl:[overflow-wrap:anywhere] qsl:@max-[620px]/chat:max-w-full";
 
 function isStep(message?: Message): boolean {
   return !!message && (message.role === "thinking" || message.role === "tool");
@@ -137,6 +139,7 @@ export function ChatMessages({
   transcriptMode = "all",
   running = false,
   working,
+  activityScenes,
   stepsExpandable = true,
   groupsExpandable = true,
   texts,
@@ -189,6 +192,8 @@ export function ChatMessages({
   transcriptMode?: TranscriptMode;
   running?: boolean;
   working?: ReactNode;
+  /** Scenes the activity indicator plays, at least one; default: all built-in ones. */
+  activityScenes?: Record<string, ActivityScene>;
   /** false = thinking and tool steps cannot be expanded (no popover). */
   stepsExpandable?: boolean;
   /** false = step groups in grouped mode stay collapsed (header without toggle). */
@@ -683,15 +688,12 @@ export function ChatMessages({
 
   // The slot stays while running, so the signal coming and going never moves the transcript.
   if (running && working !== false) {
-    pushBlock("working", "working", working ?? (showWaiting ? (
-      <div className="qsl:flex qsl:min-h-[24px] qsl:items-center qsl:text-small qsl:text-muted-foreground" data-chat="working" role="status">
-        <span className="qsl:text-wave">{allTexts.working}</span>
+    pushBlock("working", "working", working ?? (
+      <div className="qsl:relative qsl:flex qsl:min-h-[24px] qsl:items-center" data-chat={showWaiting ? "working" : "working-dot"} role={showWaiting ? "status" : undefined}>
+        <ActivityIndicator scenes={activityScenes} />
+        {showWaiting && <span className="qsl:sr-only">{allTexts.working}</span>}
       </div>
-    ) : (
-      <div aria-hidden className="qsl:flex qsl:min-h-[24px] qsl:items-center" data-chat="working-dot">
-        <span className="qsl:size-[6px] qsl:rounded-full qsl:bg-muted-foreground qsl:opacity-60" />
-      </div>
-    )));
+    ));
   }
 
   const transcript = (
@@ -1198,7 +1200,8 @@ function Bubble({
       <MessageActions contentRef={textRef} message={message} options={messageActions} side={side} texts={texts} footer={footer} />
     </div>
   );
-  const userWidth = message.role === "user" ? bubbleOptions?.userBackgroundFullWidth : undefined;
+  const defaultWidth = message.bubble || variant !== "default" ? undefined : "80%";
+  const userWidth = message.role === "user" ? bubbleOptions?.userBackgroundFullWidth ?? defaultWidth : undefined;
   const fullBackground = userWidth === true;
   const fixedWidth = typeof userWidth === "boolean" ? undefined : userWidth;
   const surfaceClasses = message.bubble

@@ -12,7 +12,7 @@ import type { Message } from "./types";
 const mentionClasses = cn(
   "qsl:rounded-[4px] qsl:px-[3px] qsl:font-medium",
   "qsl:bg-[var(--qsl-mention-background,color-mix(in_srgb,var(--qsl-primary)_14%,transparent))] qsl:text-[var(--qsl-mention-foreground,var(--qsl-primary))]",
-  "qsl:data-self:bg-[var(--qsl-mention-self-background,color-mix(in_srgb,var(--qsl-warning)_22%,transparent))] qsl:data-self:text-[var(--qsl-mention-self-foreground,inherit)]",
+  "qsl:data-self:bg-[var(--qsl-mention-self-background,color-mix(in_srgb,var(--qsl-primary)_24%,transparent))] qsl:data-self:text-[var(--qsl-mention-self-foreground,inherit)]",
 );
 
 export type LinkClickHandler = (href: string, label: string) => boolean;

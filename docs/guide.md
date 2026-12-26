@@ -1,49 +1,33 @@
 # quassel - Build guide
 
-quassel is the chat of RAgents as a standalone React library: a transcript with thinking and
-tool steps, pending actions, an input card with attachments and interjecting, an event contract
-that runs in the backend as well, and a precompiled stylesheet. The default look is the one of
-RAgents (light and dark); a host adapts it through `--qsl-*` variables and its own primitives.
+quassel supplies React components for a transcript, a message box and pending actions.
+Your app owns the messages, the connection and the callbacks for sending, stopping and
+dismissing actions. You can pass a list of messages directly or use the event contract
+on the client and server.
 
-This document is the build guide - also, and especially, for an AI that is supposed to build an
-application with quassel.
+## Before you start
 
-## Instructions for the AI
+Before building the chat, clarify any open questions about input, data and appearance
+with the people who will use it.
 
-When you build an application with quassel, CLARIFY THE FOLLOWING POINTS WITH THE USER FIRST,
-before you write code. Only ask what does not already follow from the task, but do not guess on
-fundamental decisions:
-
-1. **Kind of chat**: Display only (transcript without a composer)? Interactive chat? Or an agent
-   that uses tools and waits for input (actions)?
-2. **Backend**: Where do the events come from? quassel brings NO backend and no transport.
-   The host delivers a stream of `ChatEvent`s (SSE, WebSocket, RPC, fake) and reduces it with
-   `applyEvent`. Sending, stopping and dismissing are callbacks of the host.
-3. **Input**: Card (`layout="card"`), single line (`"inline"`), bar (`"toolbar"`) or pill (`"pill"`)?
-   Attachments allowed (`attachments`)? Custom buttons (`actions`, `toolbarLeft`, `toolbarRight`)?
-4. **Steps**: Which detail level as default (`current`, `off`, `icons`, `chips`, `grouped`,
-   `compact`, `full`)? Should the user be able to switch (`DetailModeSwitch`)?
-5. **Look**: RAgents default or custom colors, radii, font (`--qsl-*`; the text size follows the
-   host through `--qsl-font-size: 1em`)? Dark mode fixed, by
-   switch or following the system? Custom primitives of the host design system (`QuasselProvider`)?
-6. **Styles in the host**: Does the host have Tailwind? Without Tailwind `@schlenkr/quassel/chat.css` is enough.
-7. **Texts**: Keep the English default labels or replace them through `texts`?
-
-Stick to these rules while building:
-
-- The components are deliberately dumb: `messages` and callbacks in, state and transport belong
-  to the host. Frontend and backend only talk through `@schlenkr/quassel/events`.
-- Style through `--qsl-*` variables on a wrapper and through slots, not by copying or forking the
-  components.
-- Classes that the host passes to quassel components through `className` are host classes;
-  quassel itself only uses classes with the `qsl:` prefix.
-- The gallery (`packages/gallery`) is the reference: every composition is built there once in a
-  runnable form, with fake data.
+- A [transcript](#chatmessages) can stand alone. Add a [composer](#chatinputtoolbar) for
+  input and a [panel](#chatpanel) to put pending actions above it.
+- Decide how the app will [receive events](#connect-a-backend) and send requests.
+  The gallery uses a simulated connection.
+- Choose an input layout, file support and any extra buttons. Set a default level of
+  [detail for steps](#transcript-modes-and-steps). Add `DetailModeSwitch` to let readers change it.
+- Choose [labels](#texts), [theme variables](#theming), [dark mode](#dark-mode) and any
+  [custom components](#slots-custom-primitives). Use your own classes in `className`.
+  The library prefixes its utilities with `qsl:`.
+- Check [how to include the stylesheet](#css) with or without Tailwind.
+  The [gallery](#gallery-and-showcase) has runnable examples with sample data.
 
 ## Setup
 
+Use React and React DOM 18 or 19 for the UI.
+
 ```sh
-npm install @schlenkr/quassel        # the host brings React 18 or 19 itself
+npm install @schlenkr/quassel
 ```
 
 | Import | Contents |
@@ -55,6 +39,44 @@ npm install @schlenkr/quassel        # the host brings React 18 or 19 itself
 Runtime dependencies: `@base-ui/react`, `class-variance-authority`, `cn`, `lucide-react`,
 `streamdown`. In the repo `@schlenkr/quassel` is a source package (`packages/quassel`, TypeScript without a
 build step, `chat.css` from `build/`); the gallery includes it through `workspace:*`.
+
+### Connect a backend
+
+The example below expects a `subscribe` function that returns an unsubscribe function.
+Keep `subscribe` stable between renders. Your app can use server-sent events, a WebSocket
+or another transport. Have the server send back a `user` event for each accepted input.
+That way each input appears once. A `status` event updates the controls separately.
+
+```tsx
+import { useEffect, useReducer, useState } from "react";
+import {
+  applyEvent, ChatInputToolbar, ChatMessages, ChatPanel,
+  type ChatAttachmentInput, type ChatEvent,
+} from "@schlenkr/quassel";
+import "@schlenkr/quassel/chat.css";
+
+type Connection = {
+  subscribe: (receive: (event: ChatEvent) => void) => () => void;
+  send: (text: string, files?: ChatAttachmentInput[]) => Promise<void>;
+  stop: () => void;
+};
+
+export function Chat({ subscribe, send, stop }: Connection) {
+  const [messages, dispatch] = useReducer(applyEvent, []);
+  const [running, setRunning] = useState(false);
+
+  useEffect(() => subscribe((event) => {
+    if (event.kind === "status") setRunning(event.running);
+    else dispatch(event);
+  }), [subscribe]);
+
+  return (
+    <ChatPanel composer={<ChatInputToolbar onSend={send} onStop={stop} running={running} rows={1} />}>
+      <ChatMessages messages={messages} running={running} detailMode="grouped" />
+    </ChatPanel>
+  );
+}
+```
 
 ## quassel/events - the contract
 
@@ -80,9 +102,10 @@ type Role = "user" | "assistant" | "thinking" | "tool" | "system" | "action";
 interface ChatTextCursor { conversationId: string; sequence: number; offset: number }
 ```
 
-- Consecutive `text` deltas with the same `cursor.conversationId` and `cursor.sequence` merge
-  into the open answer block, `thinking` deltas into the open thinking block; every other event
-  (except `user`) closes it. `offset` counts the non-whitespace characters in the turn.
+- `text` deltas with the same `cursor.conversationId` and `cursor.sequence` merge into the
+  open answer. `thinking` deltas merge into an open thinking block. A new block, a tool call,
+  an action, a system message or `turn-done` closes the open block. A `user` event leaves it
+  open for steering. `offset` counts non-whitespace UTF-16 units in the turn.
 - `applyEvent` passes the optional system event `tone` through to `Message.tone`.
   The producer chooses the level. Message text never determines it.
 - `at` on the `tool` event is the start time of the call; `ChatMessages` computes the elapsed
@@ -199,6 +222,7 @@ interface ChatBarEntry {
   transcriptMode?: TranscriptMode;      // "all" (default) or "latest"
   running?: boolean;                    // working indicator, aria-busy
   working?: ReactNode;                  // custom indicator shown whenever running
+  activityScenes?: Record<string, ActivityScene>; // scenes of the default indicator
   stepsExpandable?: boolean;            // default true: clicking a step opens the detail popover
   groupsExpandable?: boolean;           // default true: in grouped mode the header expands to the steps
   texts?: Partial<ChatTexts>;
@@ -254,20 +278,35 @@ use the same boundary; content growth does not pause following. It carries the s
 attribute `data-quassel-transcript`; it gets custom classes through `scrollerClassName`, and
 `scrollerRef` delivers the element itself.
 
+#### Custom code blocks
+
+quassel uses Streamdown for Markdown. Use `codeBlockOptions.showCopyButton` to add a copy
+button to standard code blocks. Set `wrap` or `maxHeight` to control long lines and blocks.
+
 `codeBlockOptions.renderers` accepts a
 `Readonly<Record<string, (block: { language: string; text: string; complete: boolean }) => ReactNode>>`.
 Keys match the fence language. The renderer replaces the whole block, including its copy
-button. The text contains the code body with its indentation and blank lines. An open
-fence in a streaming assistant message has `complete: false`. Closing the fence, closing
-the message or ending the run settles it. User and system messages are complete. This
-works in both transcript modes and the multi-party layout. For standalone `Markdown`,
+button. Other languages keep the standard block and its copy settings. The text preserves
+indentation and blank lines. An open fence in a streaming assistant message has
+`complete: false`. Closing the fence sets `complete` to true even if the rest of the answer
+is still streaming. Closing the message or ending the run also completes the block.
+User and system messages are complete. This works in both transcript modes and the
+multi-party layout. For standalone `Markdown`,
 pass the same options through `MarkdownCodeBlocks` and set `streaming` on `Markdown`.
 
 ```tsx
 <ChatMessages messages={messages} running={running} codeBlockOptions={{ renderers: {
   progress: ({ text, complete }) => <progress max={100} value={complete ? Number(text) : undefined} />,
+  note: ({ text, complete }) => complete ? <aside>{text}</aside> : <span>Receiving note...</span>,
 } }} />
 ```
+
+#### Message actions and timestamps
+
+`messageActions.copy` and `copyFormatted` take a boolean or a predicate on the message.
+By default, users can copy user and assistant text. Assistant replies also support copying
+with formatting. Pass `edit` for user messages or `retry` for assistant replies. These
+callbacks receive the message and can return a promise. Use `custom` for additional actions.
 
 With `showTimestamps`, a row with the message actions and the time sits below each user message
 and below the last answer of a turn. Each sender of a turn has their own last answer. The rows of the newest user message and the newest answer
@@ -307,17 +346,25 @@ The parts sit in `data-chat="answer-part"` inside the answer. `--qsl-chat-answer
 (default `8px`) sets the space between them. A visible step, a user message, a day separator
 or, above and aside, a new timestamp after a pause in `"turns"` mode starts a new answer.
 
-`bubbleOptions.userBackgroundFullWidth` defaults to `false` so the background fits the
-content. Set it to a width such as `"80%"` to give the box of every user message that width
-of the message row: it stays on its side, the text starts at its left edge and wraps inside,
-and narrow surfaces keep the same share. `bubbleOptions.maxWidth` still limits it.
+#### Message bubbles
+
+Use `Message.bubble` to give different speakers a color, side and label. For example,
+`bubble: { label: "Reviewer", side: "end", color: "#14634a" }` labels an answer on the right.
+Set `bubbleOptions={{ variant: "bubbles" }}` for bubbles on both sides.
+
+`bubbleOptions.userBackgroundFullWidth` defaults to `"80%"`. Every user message gets a box of
+that width of the message row: it stays on its side, the text starts at its left edge and wraps
+inside, and narrow surfaces keep the same share. Any other CSS width works too, and
+`bubbleOptions.maxWidth` still limits it. Set it to `false` for a box that fits the text.
 Set it to `true` for a background across the available message row. The content then
 keeps its normal width, `bubbleOptions.maxWidth`, alignment and sender label. `variant: "plain"` and contributions made plain through `owner` stay plain.
 Assistant bubbles and custom bubble colors retain their existing behavior. A full background
 uses `data-chat="bubble-background"`, its content `data-chat="bubble-content"`; the message
 row carries `data-background-width="full"`, `"fixed"` or `"content"` when rendered as a bubble.
 
-Transcript modes: `all` (the default) shows every message. `latest` keeps every user input and shows at most
+#### Transcript modes and steps
+
+`all` (the default) shows every message. `latest` keeps every user input and shows at most
 one non-empty assistant message between two user messages: the last one. The same rule applies
 after the last user message and before the first one. Every user message is a boundary, including
 steering, regardless of `Message.steered`. Earlier inputs and their last replies stay visible.
@@ -351,13 +398,45 @@ a vertical guide under the icon. Headers and rows are at least 24px high.
 
 While `running`, the active step has a moving highlight on its label. In an open group the
 highlight moves to the step row. In `icons` mode only the active icon pulses. A streaming
-answer has a narrow caret. With neither visible, a status row shows `texts.working` ("Working ...") with the same highlight. The row keeps its place for the whole run: while a step or text carries the signal, a small dot stands in it, so the transcript does not move when the signal changes place.
+answer has a narrow caret.
+
+#### Activity scenes
+
+The status row below the last message holds a small animated dot for the whole run, so the
+transcript never moves when the signal changes place. The dot plays one short scene after
+another in random order, for example a cradle, a putt or a paper plane, and never rests. A scene
+comes back only after half of the others. The scenes use `--qsl-muted-foreground` and
+`--qsl-primary`. While neither a step nor text
+carries the signal, the row is a `status` that reads `texts.working` ("Working ...") to screen readers.
+
+`activityScenes` on `ChatMessages` chooses what the dot plays. Pass a selection of the built-in
+scenes, your own ones or both:
+
+```tsx
+import { activityScenes, ChatMessages, type ActivityScene } from "@schlenkr/quassel";
+
+const bounce: ActivityScene = {
+  seconds: 3,
+  draw(pen, progress) {
+    pen.dot(8, 12 - Math.abs(Math.sin(progress * Math.PI * 3)) * 4);
+  },
+};
+const { cradle, basketball, ducks } = activityScenes;
+
+<ChatMessages activityScenes={{ cradle, basketball, ducks, bounce }} messages={messages} running />
+```
+
+A scene draws one frame for a `progress` from 0 to 1 on an area of 60 by 24 pixels. The
+`ActivityPen` offers `dot`, `line`, `ring`, `bar`, `shape` and `erase`. `tint` runs from 0
+(`--qsl-muted-foreground`) to 1 (`--qsl-primary`). Start and end with the single dot
+`pen.dot(8, 12)`, so scenes flow into each other. `<ActivityIndicator scenes={...} />` shows the
+same dot outside the chat, for example in a list of runs.
+
 Reduced motion and forced colors keep the indicators static. Set `--qsl-wave-base`,
 `--qsl-wave-highlight` and `--qsl-wave-duration` (default `1.4s`) to adjust the wave.
 
 A custom `working` node still appears whenever `running` is true, including during steps and
-streaming. Pass `working={<WorkingScenes />}` for the animated scenes or `working={false}`
-to suppress the status row. Host renderers for visible tools and turn summaries own the
+streaming. Pass `working={false}` to suppress the status row. Host renderers for visible tools and turn summaries own the
 activity display inside their content.
 
 #### Tool labels and icons
@@ -468,7 +547,7 @@ const failed = applyEvent(started, { kind: "system", tone: "error", text: "The t
 
 With `role: "action"`, `renderAction(action, text)` can supply a form based on the action's
 `owner` and `payload`. Returning `undefined` selects `PendingActionCard`, the default.
-See `packages/gallery/src/ChoiceCard.tsx` for a host example.
+See `packages/gallery/src/widgets.tsx` for a date picker, a slider, a question and an approval.
 
 The generic action has no outer frame or shadow. An open action shows the question above
 `texts.pendingAction`. When `onDismissAction(actionId)` is available, the X in the head of its
@@ -547,7 +626,7 @@ const [thread, setThread] = useState<string>();
   unreadFromKey={firstUnread}
   onOpenThread={(message) => setThread(message.key)}
   onToggleReaction={(message, key) => toggleReaction(message.key, key)}
-  reactionChoices={["\u{1F44D}", "\u2764\uFE0F", "\u{1F440}"]}
+  reactionChoices={["Approved", "Seen"]}
   renderCard={(card) => card.kind === "order" ? <OrderCard order={card.data as Order} /> : undefined}
   renderMessageDecorations={(message, place) => place === "thread" && waitsForApproval(message) ? <Chip>approval pending</Chip> : null}
   timestampOptions={{ showDaySeparators: true }}
@@ -559,17 +638,20 @@ fictional workshop team.
 
 #### Screen readers
 
-The transcript is not a live region: streaming, steps, working indicator and timestamps are not
-announced, and while `running` the transcript carries `aria-busy`. The ticking elapsed time of
-running tools is `aria-hidden`; only the unchanging "running ..." is read out. Announcements
-happen only when an answer is finished (`closed` or run ended) and when a new open action
-appears, namely its content as plain text (`markdownPlainText`). The transcript at mount time
-and batches of more than two messages (reset with replay) are not announced.
+The transcript carries `aria-busy` while `running`. It is not a live region. Steps, timestamps
+and partial replies do not trigger announcements. The elapsed time has `aria-hidden`.
+The default status row uses `texts.working` while waiting for a visible step or reply.
+
+quassel announces each new open action and finished text reply once as plain text
+(`markdownPlainText`). A reply is finished when `closed` is true or it is the last message
+and the run has ended. The initial transcript and batches of more than two announcements
+stay silent.
 
 - `announce` omitted: the text of the answer or action.
 - `announce={(a) => ...}`: custom text per `ChatAnnouncement` (`{ kind: "reply" | "action", message }`),
   e.g. with a prefix or translated; `undefined` stays silent.
-- `announce={false}`: quassel announces nothing, the host takes over.
+- `announce={false}` disables reply and action announcements. Set `working={false}` separately
+  to remove the default status row.
 
 The sink `announce(text)` is exported so that the host can announce its own states such as
 errors or cancellation through the same region: one shared, hidden `role="status"` region,
@@ -580,13 +662,13 @@ errors or cancellation through the same region: one shared, hidden `role="status
 ```ts
 {
   onSend: (text: string, attachments?: ChatAttachmentInput[]) => void | Promise<void>;
-  onStop?: () => void;                  // with running: stop button as long as nothing is typed
-  running?: boolean;                    // typing turns into interjecting
+  onStop?: () => void;
+  running?: boolean;
   disabled?: boolean; sendDisabled?: boolean;
   allowEmptySend?: boolean;             // default false
   layout?: "card" | "toolbar" | "inline" | "pill";  // default "card"
   detailsContainer?: HTMLElement | null;   // portal for toolbar details or pill previews and errors
-  rows?: number;                        // default 3; with maxRows the input grows up to that (inline and pill start at 1)
+  rows?: number;
   maxRows?: number;
   actions?: ToolbarAction[];            // { icon?, label?, title?, disabled?, active?, onClick }; active makes a toggle
   toolbarLeft?: ReactNode; toolbarRight?: ReactNode;
@@ -607,6 +689,14 @@ errors or cancellation through the same region: one shared, hidden `role="status
 }
 ```
 
+The card starts with `rows` lines (default 3). Set `maxRows` to let it grow. The inline and
+pill layouts start with one line and default to a maximum of 1 and 6 lines respectively.
+The toolbar stays on one line.
+
+While `running`, a draft can still be sent through `onSend`. Route it to the active turn
+and return a `steered` event with the matching `inputId`. When there is nothing to send,
+`onStop` lets the user interrupt the run.
+
 Attach up to 8 files totaling 20 MiB with the button, drag and drop or paste.
 `texts.attachFilesHint` supplies the button's `aria-description` with the file limits.
 A failed `onSend` restores the draft or offers it for insertion. Below a width of 480px,
@@ -618,6 +708,11 @@ The send button and configured keyboard shortcut call `onSend("")` for an empty 
 whitespace-only draft. Read the files from host state. The same send guards apply, so
 `sendDisabled={uploading}` can block submission while files are being prepared.
 `handle.submit()` also uses the prop by default. Its `allowEmpty` option overrides it for one call.
+
+```tsx
+<ChatInputToolbar attachments={false} allowEmptySend={files.length > 0}
+  onSend={(text) => sendWithFiles(text, files)} />
+```
 
 #### Reply suggestions
 
@@ -637,9 +732,9 @@ reader instructions. Its `{suggestion}` placeholder contains the active prompt.
 on top, the text, and one row of controls without a separator line. The text has 11px side padding;
 the row has 5px padding and 2px between controls on the left, 6px on the right. Controls are 26px squares with 6px corners
 (`--qsl-input-control-radius`) and 16px icons, the send button is the filled primary one with an
-up arrow, and a running turn with an empty draft shows the stop button in its place. Attachments are 24px
-chips with a thumbnail (images) or a file icon, the name, and a remove button; a failed or still
-running read shows its state inside the chip. Controls that the host passes through `toolbarLeft` and
+up arrow. During a run, the stop button replaces it when `onStop` is set and there is
+nothing to send. Each 24px attachment chip shows a thumbnail or file icon, the name and a
+remove button. It also shows pending reads and errors. Controls passed through `toolbarLeft` and
 `toolbarRight` keep their own size.
 
 #### Pill composer
@@ -654,6 +749,23 @@ to render those details there, or pass `null` to omit them and use `onErrorChang
 feedback. In either case the composer contains just the pill and, when attachments are
 enabled, the hidden file picker. Suggestion and file-preparation announcements live inside the row.
 The other layouts keep their existing size, structure and behavior; voice props apply only to pill.
+
+```tsx
+<ChatInputToolbar
+  layout="pill"
+  maxRows={5}
+  running={running}
+  onSend={send}
+  onStop={stop}
+  microphone={microphone}
+  replaceInput={microphone.state === "recording" ? <LiveWaveform /> : undefined}
+  toolbarLeft={<ConversationControls />}
+/>
+```
+
+```tsx
+<ChatInputToolbar layout="pill" detailsContainer={null} attachments={false} onErrorChange={setError} onSend={send} />
+```
 
 | Condition, in priority order | Primary action | Behavior |
 |---|---|---|
@@ -738,7 +850,8 @@ and transformed ancestors of the composer. Its colors are read from the button's
 - `Avatar` (`author`, `size?`): the initials or image avatar of the multi-party layout.
 - `Markdown` (`text`, `streaming?`), plus `MarkdownLinks` (`onLinkClick`), `MarkdownMentions` (`currentUserId`) and
   `MarkdownCodeBlocks` (`options`, `texts`) as contexts; `markdownPlainText(text)`.
-- `PendingActionCard`, `StepPopover` (with `description?` for a `ToolDescription`), `MessageActions`, `WorkingScenes` (`label?`, `compact?`).
+- `PendingActionCard`, `StepPopover` (with `description?` for a `ToolDescription`), `MessageActions`, `WorkingScenes` (`label?`, `compact?`, `scenes?`): the activity indicator with its own screen
+  reader label, for status fields outside the transcript.
 - Helpers: `stepState`, `applyEvent`, `fillText`, `formatAttachmentSize`, `encodeAttachment`,
   `validateAttachmentSelection`, `attachmentCapabilityError`, `timestampLabel`, `useChatAction`,
   `copyChatText`, `copyChatHtml`, `createChatScroll`, `ChatSendContext`, `formatElapsed(ms, texts)` and
@@ -767,31 +880,6 @@ The input bar reads its labels (`bar`, `barExpand`, `barCollapse`, `barMore`, `b
 `actionEntry`, `dismissAction`) from the `texts` of `ChatPanel`, while open actions get theirs
 from the `texts` of `ChatMessages`. Pass the same set to both.
 
-### Upgrading from 0.17
-
-The input bar replaces the action dock. The package and the stylesheet are updated together.
-
-- `data-chat="actions"` is gone. Styles and tests that targeted the dock use `data-chat="bar"`;
-  an open action is a button of the bar (`[data-bar="entry"]`) and its content sits in
-  `[data-bar="body"]`.
-- With a composer, an open action no longer renders in the transcript or in a dock but as an
-  attention entry of the bar. The generic card loses its own Dismiss button: `onDismissAction`
-  now sets the X in the head of the entry (`texts.dismissAction` is its accessible name).
-- The panel renders the action content, so it sits outside any React context that the host
-  provides only around `ChatMessages`. Provide such contexts above `ChatPanel`.
-- `ChatPanel` takes `texts`. A host with its own language set passes the same set there as to
-  `ChatMessages`; otherwise the bar keeps its English labels.
-- Without a composer nothing changes: open actions stay inline.
-- The card composer has 12px corners, no separator line above its controls, 26px controls with 6px
-  corners and an up arrow on the send button. Attachments show as 24px chips instead of cards with a
-  preview: the video preview is gone, and the thumbnail has an empty `alt` because the name is the
-  chip's text. A host that set `--qsl-input-card-radius` to get rounder or squarer corners now sees
-  its value; one that set it to match the old default can drop it.
-- The floating copy actions of an answer have no background any more and sit in the gap between messages.
-- New: `ChatPanel` `bar`, `ChatBarEntry`, `useChatBarEntry`, `ChatMessages` `describeAction`
-  (`ActionDescription`), and the texts `actionEntry`, `bar`, `barExpand`, `barCollapse`,
-  `barMore`, `barMoreLabel`. No exported name was removed.
-
 ## Theming
 
 ### Variables
@@ -817,10 +905,10 @@ for the whole page or on a wrapper for one chat.
 | `--qsl-blockquote-background` | blockquote background | transparent |
 | `--qsl-destructive` | errors, stop | `#a94360` / `#ffa2b0` |
 | `--qsl-success` | check marks | `#3b705f` / `#8dceae` |
-| `--qsl-warning` | warning badges, highlighted messages | `#8a5a0b` / `#f0c36a` |
-| `--qsl-highlight-background`, `--qsl-highlight-edge` | message addressed to the reader | unset: 12% `--qsl-warning`; `--qsl-warning` |
+| `--qsl-warning` | warning badges | `#8a5a0b` / `#f0c36a` |
+| `--qsl-highlight-background` | message addressed to the reader | unset: 10% `--qsl-primary` |
 | `--qsl-mention-background`, `--qsl-mention-foreground` | `@name` in text | unset: 14% `--qsl-primary`; `--qsl-primary` |
-| `--qsl-mention-self-background`, `--qsl-mention-self-foreground` | mention of the reader | unset: 22% `--qsl-warning`; inherited |
+| `--qsl-mention-self-background`, `--qsl-mention-self-foreground` | mention of the reader | unset: 24% `--qsl-primary`; inherited |
 | `--qsl-reaction-background`, `--qsl-reaction-shadow` | reaction chip | unset: `--qsl-background`; 1px `--qsl-border-soft` ring |
 | `--qsl-reaction-mine-background`, `--qsl-reaction-mine-foreground` | own reaction | unset: 14% `--qsl-primary`; `--qsl-primary` |
 | `--qsl-thread-summary-foreground` | reply count | unset: `--qsl-primary` |
@@ -848,7 +936,8 @@ for the whole page or on a wrapper for one chat.
 | `--qsl-pill-aura-color` | voice aura glow | `--qsl-destructive` |
 | `--qsl-pill-aura-ring-color` | voice aura ring | aura color |
 | `--qsl-pill-aura-z-index` | portal stacking order | `1000` |
-| `--qsl-bubble-radius` | speech bubble of own messages | not set: `10px 10px 4px 10px` (`material` tone: `9px`) |
+| `--qsl-bubble-radius` | corner radius of the default user bubble | `10px` (`material` tone: `9px`) |
+| `--qsl-bubble-padding-x`, `--qsl-bubble-padding-y` | horizontal and vertical padding inside a bubble | `12px`, `6px` |
 | `--qsl-font-size` | text size of the quassel root, see [Text size](#text-size) | `13px`; `1em` follows the host |
 | `--qsl-font`, `--qsl-mono` | fonts | system font, `ui-monospace` |
 | `--qsl-color-scheme` | `color-scheme` of the quassel elements | `light` / `dark` |
@@ -858,7 +947,8 @@ for the whole page or on a wrapper for one chat.
 The chat shares a left edge for answers, steps, notices, actions and turn summaries.
 `ChatPanel` and `ChatMessages` accept the same `appearance` fields. Set them on the panel
 to include the composer and the input bar. Explicit options override inherited variables. Numbers
-are pixels and strings are CSS lengths.
+are pixels and strings are CSS lengths. The composer and messages share the same side
+insets. The scrollbar sits in the right inset.
 
 | CSS variable | Option or use | Default |
 |---|---|---|
@@ -891,7 +981,7 @@ quassel defines them nowhere itself and computes with the default at the place o
 that sets `--qsl-radius-md` or `--qsl-bubble-radius` therefore reaches into every quassel
 element. Small buttons cap `--qsl-radius-md` at 10 or 12px.
 
-A host with a minimum font size chooses a base that keeps its 85% small text above that limit.
+A host with a minimum font size should allow for timestamps at 85% of the base size.
 Popovers live in `document.body` by default and only inherit the wrapper's color and font-family
 variables with `portalContainer` (see slots); the base size is passed to them automatically.
 
@@ -954,7 +1044,9 @@ import "@schlenkr/quassel/chat.css";
 </div>
 ```
 
-Set `--qsl-heading-accent: currentColor` for neutral second-level headings.
+Second-level headings use `--qsl-heading-accent`, which defaults to `--qsl-primary`.
+Set `--qsl-heading-accent: currentColor` for neutral headings. Quotes have a neutral edge
+and a transparent background. Set `--qsl-blockquote-background` to tint them.
 Headings in colored bubbles inherit the text color. Only an explicit Markdown divider draws
 a horizontal rule. At the default size, paragraphs and other blocks are 8px apart.
 Lists following a paragraph and nested lists start 6px below the preceding text.
@@ -975,41 +1067,9 @@ apply the `style` prop it receives to its popup for the same effect. Spacing rem
 shadow root includes `@schlenkr/quassel/chat.css` in the document as well, so the absolute base
 registration is available there too.
 
-#### Upgrading from 0.13
-
-The new defaults apply as soon as the package and stylesheet are updated together.
-
-- Restore smaller secondary text with `--qsl-small-scale: 0.85`. The shared line height is
-  now 1.4. Set `--qsl-line-height: 1.5` for a looser rhythm across both sizes.
-- Use `horizontalPadding={24}` for the old inset and
-  `appearance={{ messageGap: 10, denseMessageGap: 3, answerPartGap: "0.75em" }}`
-  for the previous general, step and answer part gaps.
-- Enable `showTimestamps` and pass `timestampOptions={{ position: "aside", show: "all", gap: 8 }}`
-  for a time beside every block. Use `{ position: "above", align: "message", show: "all" }`
-  for the previous above layout. Missing times no longer reserve a column.
-- The active step, streaming text or waiting line now signals work. Import `WorkingScenes`
-  and pass `working={<WorkingScenes />}` to bring back the animated scenes throughout a run.
-- The red system edge has been removed. Set `tone: "error"` on failures, including replayed
-  messages. Untagged messages appear neutral. The generic action no longer uses the `Card`
-  slot. Use `renderAction` for a custom frame.
-- Headings, tables and quotes use the new Markdown styles. Set `--qsl-heading-accent: currentColor`
-  for neutral H2 text and `--qsl-blockquote-background` for a quote tint.
-
-#### Migration to 0.6
-
-Delete overrides of `--qsl-chat-font-size`, `--qsl-chat-line-height`, `--qsl-timestamp-font-size`,
-`--qsl-tool-font-scale` and all `--qsl-text-*` variables (including `--qsl-text-sm`,
-`--qsl-text-trace`, `--qsl-text-label`, `--qsl-text-meta`, `--qsl-text-xs`, `--qsl-text-lg`,
-`--qsl-text-xl`, `--qsl-text-base`, `--qsl-text-small` and their `--line-height` companions).
-Replace the host's running text size with a single `--qsl-font-size` value, or use `1em` to
-follow the surrounding text. Remove `appearance.fontSize`, `appearance.lineHeight`,
-`appearance.toolFontScale` and `timestampOptions.fontScale`; they are no longer accepted.
-Delete duplicated host Markdown typography rules and render documents with `Markdown`.
-Colors, radii, shadows and spacing options keep their existing contract.
-
 ### Dark mode
 
-As in RAgents, `data-theme` on an ancestor decides, usually `<html>`:
+Set `data-theme` on an ancestor such as `<html>`.
 
 - `data-theme="dark"`: dark values.
 - `data-theme="light"` or no attribute: light values.
@@ -1104,7 +1164,7 @@ against its own folder inside a chat that resolves against something else:
   its own keyframes `qsl-*`.
 - There is no global reset. The Tailwind preflight applies only to elements with `data-quassel`
   (the roots of panel, transcript, composer, Markdown, popover and primitives) and their descendants,
-  with zero specificity. There, as in RAgents, the WebKit scrollbars are hidden too.
+  with zero specificity. The scoped reset also hides WebKit scrollbars.
 - The rules live in the cascade layers `theme`, `base`, `components` and `utilities`. Unlayered rules of the
   host therefore always win - good for custom classes through `className`, but global element
   rules of the host (`button { ... }`, `a { ... }`) reach into quassel too. Such rules belong in
@@ -1132,29 +1192,134 @@ sources along) and run `pnpm --filter @schlenkr/quassel dev` in quassel. That ke
 `packages/quassel/build/chat.css` up to date through Tailwind watch; the host's dev server
 reloads the file on every change.
 
+## Upgrading
+
+### Upgrading from 0.19
+
+The status row no longer displays `texts.working` as visible text. It shows an animated dot
+throughout the run. Screen readers still get the label when no visible step or streaming
+reply signals activity. Pass your own `working` node to keep a visible label, for example
+`working={<span>Working ...</span>}`.
+
+User messages take 80% of the row and have more inner padding. Pass
+`bubbleOptions={{ userBackgroundFullWidth: false }}` for boxes that fit the text and set
+`--qsl-bubble-padding-x: 10px` and `--qsl-bubble-padding-y: 3px` for the previous padding.
+
+Messages addressed to the reader have a tint of `--qsl-primary` and no colored edge.
+`--qsl-highlight-edge` is gone.
+
+`WorkingScenes` plays the new scenes instead of emoji. With `compact` it follows the
+surrounding font size.
+
+### Upgrading from 0.17
+
+The input bar replaces the action dock. The package and the stylesheet are updated together.
+
+- `data-chat="actions"` is gone. Styles and tests that targeted the dock use `data-chat="bar"`;
+  an open action is a button of the bar (`[data-bar="entry"]`) and its content sits in
+  `[data-bar="body"]`.
+- With a composer, an open action no longer renders in the transcript or in a dock but as an
+  attention entry of the bar. The generic card loses its own Dismiss button: `onDismissAction`
+  now sets the X in the head of the entry (`texts.dismissAction` is its accessible name).
+- The panel renders the action content, so it sits outside any React context that the host
+  provides only around `ChatMessages`. Provide such contexts above `ChatPanel`.
+- `ChatPanel` takes `texts`. A host with its own language set passes the same set there as to
+  `ChatMessages`; otherwise the bar keeps its English labels.
+- Without a composer nothing changes: open actions stay inline.
+- The card composer has 12px corners, no separator line above its controls, 26px controls with 6px
+  corners and an up arrow on the send button. Attachments show as 24px chips instead of cards with a
+  preview: the video preview is gone, and the thumbnail has an empty `alt` because the name is the
+  chip's text. A host that set `--qsl-input-card-radius` to get rounder or squarer corners now sees
+  its value; one that set it to match the old default can drop it.
+- The floating copy actions of an answer have no background any more and sit in the gap between messages.
+- New: `ChatPanel` `bar`, `ChatBarEntry`, `useChatBarEntry`, `ChatMessages` `describeAction`
+  (`ActionDescription`), and the texts `actionEntry`, `bar`, `barExpand`, `barCollapse`,
+  `barMore`, `barMoreLabel`. No exported name was removed.
+
+### Upgrading from 0.16
+
+- The chat has a 16px side inset. Use `horizontalPadding={8}` for the previous spacing.
+
+### Upgrading from 0.15
+
+- Times moved below the messages. Use `timestampOptions={{ position: "above" }}` for the previous placement.
+- Use `horizontalPadding={12}` and `appearance={{ messageGap: 8, resultGap: 4 }}` for the previous spacing.
+
+### Upgrading from 0.13
+
+The new defaults apply as soon as the package and stylesheet are updated together.
+
+- Restore smaller secondary text with `--qsl-small-scale: 0.85`. The shared line height is
+  now 1.4. Set `--qsl-line-height: 1.5` for a looser rhythm across both sizes.
+- Use `horizontalPadding={24}` for the old inset and
+  `appearance={{ messageGap: 10, denseMessageGap: 3, answerPartGap: "0.75em" }}`
+  for the previous general, step and answer part gaps.
+- Enable `showTimestamps` and pass `timestampOptions={{ position: "aside", show: "all", gap: 8 }}`
+  for a time beside every block. Use `{ position: "above", align: "message", show: "all" }`
+  for the previous above layout. Missing times no longer reserve a column.
+- The status row is animated by default. See [Upgrading from 0.19](#upgrading-from-019).
+- The red system edge has been removed. Set `tone: "error"` on failures, including replayed
+  messages. Untagged messages appear neutral. The generic action no longer uses the `Card`
+  slot. Use `renderAction` for a custom frame.
+- Headings, tables and quotes use the new Markdown styles. Set `--qsl-heading-accent: currentColor`
+  for neutral H2 text and `--qsl-blockquote-background` for a quote tint.
+
+### Migration to 0.6
+
+Delete overrides of `--qsl-chat-font-size`, `--qsl-chat-line-height`, `--qsl-timestamp-font-size`,
+`--qsl-tool-font-scale` and all `--qsl-text-*` variables (including `--qsl-text-sm`,
+`--qsl-text-trace`, `--qsl-text-label`, `--qsl-text-meta`, `--qsl-text-xs`, `--qsl-text-lg`,
+`--qsl-text-xl`, `--qsl-text-base`, `--qsl-text-small` and their `--line-height` companions).
+Replace the host's running text size with a single `--qsl-font-size` value, or use `1em` to
+follow the surrounding text. Remove `appearance.fontSize`, `appearance.lineHeight`,
+`appearance.toolFontScale` and `timestampOptions.fontScale`; they are no longer accepted.
+Delete duplicated host Markdown typography rules and render documents with `Markdown`.
+Colors, radii, shadows and spacing options keep their existing contract.
+
+### Upgrading from 0.4.9 or earlier
+
+The package was published as `quassel` through 0.4.9. Starting with 0.5.0, install
+`@schlenkr/quassel` and change the import paths. The scope change kept the same API.
+
 ## Gallery and showcase
 
 ```sh
 pnpm install
-pnpm dev        # stylesheet in watch mode plus the gallery on http://localhost:3210
+pnpm dev        # stylesheet in watch mode plus the gallery on port 3210
 pnpm check      # type check of package and gallery
 pnpm test       # package tests (node:test, happy-dom, fake timers)
 pnpm build      # build stylesheet and gallery
 ```
 
+The gallery is also the public playground: https://schlenkr.github.io/quassel/. Every push to
+`main` publishes it (`.github/workflows/playground.yml`). Each demo has its own address, for
+example `#scenes`, `#pill` or `#themes`.
+
 In Activity, expand groups to inspect steps and errors, compare all three system tones and
-switch between a running step and the waiting line. Layout includes day dividers and controls
+switch between a running step and the waiting state. Layout includes day dividers and controls
 for timestamp position, side, spacing and frequency. Markdown shows a report with narrow and
-wide tables. Actions includes approved and dismissed examples and open actions in the input bar.
+wide tables. Your own widgets shows a date picker, a slider and an approval of the host above the
+input, and resolved actions in the transcript.
 Input bar shows one entry, several entries, overflow behind "+ N" and an entry that waits for
 the user.
 Other demos cover read-only chats, tool labels and summaries, input with a simulated agent,
-team chats, themes and slots. The README images come from `packages/gallery/showcase.html`: scenes via
-`?scene=agent|details|questions|party|team|themes` (`questions` shows the actions: resolved actions
-in the transcript, two open ones in the input bar above the composer; `actions` works too; in `agent`
-`run_tests` has been running for 1:40), dark with `&theme=dark`. `?scene=host` shows a host with
-its own base next to the default: 15px body text, custom radii and speech bubble through
-wrapper variables, popovers through `portalContainer` in the wrapper.
+team chats, themes and slots.
+
+Open `showcase.html?scene=release` on the gallery server for the first README image.
+The other scenes are `checks`, `composers`, `steering`, `styles`, `controls`, `widgets`,
+`channel`, `report` and `local`. Append `&theme=dark` for the dark version.
+The examples use a base size of 18px, or 15px in the step comparison.
+
+To reproduce the pictures, attach `template.md` in `release`, expand the group in `checks`
+and attach `release-notes.md` to the third pill in `composers`.
+Send `Friday at **10:00**.` in `local`. The animation shows twelve built-in scenes side by side.
+A single indicator plays one scene at a time.
+
+The showcase also includes `agent` (a tool call running for 1:40 when the scene opens),
+`details`, `party`, `team` and `themes`. In `questions` (also named `actions`), resolved actions
+appear in the transcript and two open actions share the input bar. The `host` scene compares
+the default with 15px text, custom radii and a bubble shape set on a wrapper. It uses
+`portalContainer` to keep popovers inside that wrapper.
 
 The Pill composer demo includes an interactive fake agent, simulated press-and-hold and
 click-to-latch recording, waveform and transcription, plus every primary state in light and
@@ -1166,7 +1331,7 @@ idle, text, running, steering, preparing, recording, transcribing, disabled and 
 ```sh
 pnpm release --dry-run   # builds packages/quassel/dist and shows the contents of the package
 pnpm release             # publishes to npm
-pnpm --dir packages/quassel pack --pack-destination /tmp/quassel-preview
+pnpm --dir packages/quassel pack --pack-destination ../../quassel-preview
 ```
 
 The version counts up by itself: the release takes the patch after the latest version on npm and
@@ -1174,7 +1339,9 @@ writes it to `packages/quassel/package.json`; a minor or major step is set there
 In VS Code, `Tasks: Run Build Task` offers `quassel: release` (token from `npm_key`) and the dry run.
 The script (`scripts/publish.mjs`) checks the types, bundles `index` and `events` with esbuild
 (dependencies stay external), generates the declarations with tsc, builds `chat.css` with the
-Tailwind CLI and writes its own `package.json` with the built paths. It takes the token from
+Tailwind CLI and writes its own `package.json` with the built paths. It copies the root
+README and rewrites image and link paths to point to `main`. Make sure the referenced
+files are on that branch before releasing. The script takes the token from
 `NPM_TOKEN`, otherwise the user's `.npmrc` applies.
 
 `pnpm pack` in `packages/quassel` runs the same type check, bundling, declaration and CSS build

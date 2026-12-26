@@ -1,4 +1,4 @@
-import { useReducer, useState, type ReactNode } from "react";
+import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import {
   applyEvent,
   ChatInputToolbar,
@@ -16,16 +16,18 @@ import {
   type QuasselButtonProps,
 } from "@schlenkr/quassel";
 import { BarDemo } from "./BarDemo";
-import { ChoiceCard } from "./ChoiceCard";
 import { useFakeAgent } from "./fakeAgent";
-import { actions, activity, report, research, steps } from "./samples";
+import { activity, report, research, steps, widgetActions } from "./samples";
 import { PillDemo } from "./PillDemo";
+import { ScenesDemo } from "./ScenesDemo";
 import { TeamChat } from "./TeamDemo";
 import { ToolDemo } from "./ToolDemo";
+import { describeWidget, renderWidget } from "./widgets";
 
 const DEMOS = [
   { id: "read", title: "Read only", note: "Transcript without a composer" },
   { id: "activity", title: "Activity", note: "Step groups, waiting and system messages" },
+  { id: "scenes", title: "Activity scenes", note: "What the dot plays while the agent works" },
   { id: "markdown", title: "Markdown", note: "Report with lists, tables and a quote" },
   { id: "layout", title: "Layout", note: "Message backgrounds and timestamps" },
   { id: "tools", title: "Tool labels", note: "Host labels, icons and turn summaries" },
@@ -34,7 +36,7 @@ const DEMOS = [
   { id: "fences", title: "Custom code blocks", note: "Render a progress meter from Markdown" },
   { id: "files", title: "Files without text", note: "Send a file from an external picker" },
   { id: "pill-details", title: "Standalone pill", note: "Show previews outside the input" },
-  { id: "actions", title: "Actions", note: "Open actions in the input bar" },
+  { id: "widgets", title: "Your own widgets", note: "Host components above the input" },
   { id: "bar", title: "Input bar", note: "Entries on the composer" },
   { id: "team", title: "Team chat", note: "Authors, threads, reactions, mentions" },
   { id: "themes", title: "Themes", note: "Only --qsl-* overridden" },
@@ -71,22 +73,38 @@ function Stage({ title, note, head, children }: { title: string; note: string; h
   );
 }
 
+function subscribeHash(onChange: () => void) {
+  window.addEventListener("hashchange", onChange);
+  return () => window.removeEventListener("hashchange", onChange);
+}
+
+const demoOfHash = (): DemoId => DEMOS.find(({ id }) => `#${id}` === window.location.hash)?.id ?? "tools";
+
 export function App() {
-  const [demo, setDemo] = useState<DemoId>("input");
+  const demo = useSyncExternalStore(subscribeHash, demoOfHash);
+  const menu = useRef<HTMLElement>(null);
+  useEffect(() => {
+    menu.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [demo]);
   return (
     <div className="shell">
-      <aside className="menu">
-        <h1>quassel</h1>
+      <aside className="menu" ref={menu}>
+        <h1><a href="https://github.com/SchlenkR/quassel">quassel</a></h1>
         {DEMOS.map((entry) => (
-          <button aria-pressed={entry.id === demo} className="menu-item" key={entry.id} onClick={() => setDemo(entry.id)} type="button">
+          <a aria-current={entry.id === demo ? "page" : undefined} className="menu-item" href={`#${entry.id}`} key={entry.id}>
             <span className="menu-title">{entry.title}</span>
             <span className="menu-note">{entry.note}</span>
-          </button>
+          </a>
         ))}
       </aside>
       <main className="stage">
         {demo === "read" && <ReadDemo />}
         {demo === "activity" && <ActivityDemo />}
+        {demo === "scenes" && (
+          <Stage title="Activity scenes" note="activityScenes on ChatMessages chooses the scenes. Click one to add or remove it.">
+            <ScenesDemo />
+          </Stage>
+        )}
         {demo === "markdown" && (
           <Stage title="Markdown" note="Resize the chat to compare wrapping and horizontal scrolling inside the second table.">
             <ChatMessages messages={report} maxWidth={660} />
@@ -95,11 +113,11 @@ export function App() {
         {demo === "layout" && <LayoutDemo />}
         {demo === "tools" && <ToolLabelDemo />}
         {demo === "input" && <InputDemo />}
-        {demo === "pill" && <PillDemo />}
+        {demo === "pill" && <div className="stage-body stage-body-full"><PillDemo /></div>}
         {demo === "fences" && <CodeBlockDemo />}
         {demo === "files" && <ExternalFileDemo />}
         {demo === "pill-details" && <PillDetailsDemo />}
-        {demo === "actions" && <ActionDemo />}
+        {demo === "widgets" && <WidgetDemo />}
         {demo === "bar" && <BarDemo />}
         {demo === "team" && <TeamDemo />}
         {demo === "themes" && <ThemeDemo />}
@@ -136,7 +154,7 @@ const layoutMessages = [...research, ...steps.map((message) => ({
 }))];
 
 function LayoutDemo() {
-  const [userWidth, setUserWidth] = useState<"content" | "80%" | "full">("content");
+  const [userWidth, setUserWidth] = useState<"content" | "80%" | "full">("80%");
   const [position, setPosition] = useState<"below" | "above" | "aside">("below");
   const [align, setAlign] = useState<"start" | "end" | "message">("end");
   const [show, setShow] = useState<"turns" | "all">("turns");
@@ -287,8 +305,8 @@ function PillDetailsDemo() {
   );
 }
 
-function ActionDemo() {
-  const [messages, dispatch] = useReducer(applyEvent, actions);
+function WidgetDemo() {
+  const [messages, dispatch] = useReducer(applyEvent, widgetActions);
   const resolve = (actionId: string, status: "approved" | "dismissed", result: unknown) =>
     dispatch({ kind: "action-resolved", actionId, status, result });
   const ask = (text: string) => {
@@ -297,15 +315,18 @@ function ActionDemo() {
     dispatch({ kind: "action", actionId: crypto.randomUUID(), owner: null, text: `Apply "${text}" as is?`, payload: {}, at });
   };
   return (
-    <Stage note="Open actions are attention entries in the input bar. Approved and dismissed actions stay in the transcript. Send a message to add another action." title="Actions">
+    <Stage note="renderAction puts any component above the input. A date picker, a slider and an approval are open here; the results stay in the transcript. Send a message to add the default card." title="Your own widgets">
       <ChatPanel className="panel" composer={<ChatInputToolbar onSend={ask} rows={1} />} maxWidth={760}>
         <ChatMessages
           messages={messages}
-          describeAction={(action) => action.owner === "choice" ? { label: "Question" } : undefined}
+          describeAction={describeWidget}
           onDismissAction={(actionId) => resolve(actionId, "dismissed", null)}
-          renderAction={(action, text) => action.owner === "choice" && !action.status
-            ? <ChoiceCard action={action} onChoose={(option) => resolve(action.actionId, "approved", option)} text={text} />
-            : undefined}
+          renderAction={(action, text) => renderWidget({
+            action,
+            text,
+            onResolve: (result) => resolve(action.actionId, "approved", result),
+            onDismiss: () => resolve(action.actionId, "dismissed", null),
+          })}
         />
       </ChatPanel>
     </Stage>

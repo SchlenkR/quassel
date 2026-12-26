@@ -86,7 +86,7 @@ export function PartyMessage({
       className={cn(
         "qsl:group/message qsl:relative qsl:mx-[calc(var(--qsl-party-row-inset,min(12px,var(--qsl-chat-inset)))*-1)] qsl:grid qsl:grid-cols-[var(--qsl-avatar-size,32px)_minmax(0,1fr)] qsl:gap-x-3 qsl:rounded-[var(--qsl-party-row-radius,10px)] qsl:px-[var(--qsl-party-row-inset,min(12px,var(--qsl-chat-inset)))] qsl:transition-colors",
         grouped ? "qsl:py-0.5" : "qsl:py-[var(--qsl-party-row-padding,8px)]",
-        highlighted && "qsl:bg-[var(--qsl-highlight-background,color-mix(in_srgb,var(--qsl-warning)_12%,transparent))] qsl:shadow-[inset_2px_0_0_var(--qsl-highlight-edge,var(--qsl-warning))]",
+        highlighted && "qsl:bg-[var(--qsl-highlight-background,color-mix(in_srgb,var(--qsl-primary)_10%,transparent))]",
       )}
       data-highlighted={highlighted || undefined}
       data-message="party"

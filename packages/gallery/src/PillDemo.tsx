@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { ChatInputToolbar, ChatMessages, germanTexts, type ChatInputHandle, type ChatMicrophone, type MicrophonePress } from "@schlenkr/quassel";
+import { ChatInputToolbar, ChatMessages, type ChatInputHandle, type ChatMicrophone, type MicrophonePress } from "@schlenkr/quassel";
 import { useFakeAgent } from "./fakeAgent";
+import { englishTexts } from "./texts";
 import "./pill.css";
 
-const texts = { ...germanTexts, placeholder: "Was soll ich tun?" };
+const texts = { ...englishTexts, placeholder: "What should I do?" };
 
 function useVoiceLevel(recording: boolean) {
   const [level, setLevel] = useState(0);
@@ -16,8 +17,8 @@ function useVoiceLevel(recording: boolean) {
 }
 
 function VoiceStrip({ level, pending = false }: { level: number; pending?: boolean }) {
-  return <div className="pill-voice" role="status" aria-label={pending ? texts.microphoneTranscribing : "Aufnahme läuft"}>
-    <span className="pill-voice-label">{pending ? "Wird transkribiert ..." : "Ich höre zu"}</span>
+  return <div className="pill-voice" role="status" aria-label={pending ? texts.microphoneTranscribing : "Recording"}>
+    <span className="pill-voice-label">{pending ? "Transcribing ..." : "Listening"}</span>
     <span className="pill-wave" aria-hidden="true">
       {Array.from({ length: 28 }, (_, index) => <span key={index} style={{ height: `${4 + (0.3 + Math.abs(Math.sin(index * 1.4))) * level * 23}px` }} />)}
     </span>
@@ -26,10 +27,10 @@ function VoiceStrip({ level, pending = false }: { level: number; pending?: boole
 
 function HostButtons({ onMenu, onConversation, conversation = false }: { onMenu?: () => void; onConversation?: () => void; conversation?: boolean }) {
   return <>
-    <button className="pill-host-button" type="button" aria-label="Einstellungen" onClick={onMenu}>
+    <button className="pill-host-button" type="button" aria-label="Settings" onClick={onMenu}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16" /><circle cx="9" cy="7" r="3" /><circle cx="15" cy="17" r="3" /></svg>
     </button>
-    <button className="pill-host-button" type="button" aria-label="Gespr&auml;ch umschalten" aria-pressed={conversation} onClick={onConversation}>
+    <button className="pill-host-button" type="button" aria-label="Toggle conversation" aria-pressed={conversation} onClick={onConversation}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h12v10H8l-4 3V4Zm15 5h2v12l-4-3h-6v-1" /></svg>
     </button>
   </>;
@@ -43,15 +44,15 @@ const sampleMicrophone = (state: ChatMicrophone["state"], level: number): ChatMi
 export function PillStates() {
   const level = useVoiceLevel(true);
   const states = [
-    { id: "idle", title: "Bereit", note: "Leer: Mikrofon" },
-    { id: "typing", title: "Nachricht", note: "Text: Senden", text: "Fasse die Ergebnisse zusammen." },
-    { id: "running", title: "Agent arbeitet", note: "Leer: Stoppen", running: true },
-    { id: "steering", title: "Nachsteuern", note: "Text während der Arbeit: Senden", running: true, text: "Bitte nur die wichtigsten Punkte." },
-    { id: "preparing", title: "Verbinden", note: "Mikrofon wird vorbereitet", voice: "preparing" },
-    { id: "recording", title: "Aufnahme", note: "Live-Pegel mit Aura außerhalb der Pill", voice: "recording" },
-    { id: "transcribing", title: "Transkription", note: "Beschäftigt: Spinner", voice: "transcribing" },
-    { id: "disabled", title: "Deaktiviert", note: "Eingabe und Aktion gesperrt", disabled: true },
-    { id: "no-microphone", title: "Ohne Mikrofon", note: "Leer: Senden deaktiviert", noMicrophone: true },
+    { id: "idle", title: "Ready", note: "Empty: microphone" },
+    { id: "typing", title: "Message", note: "Text: send", text: "Summarize the results." },
+    { id: "running", title: "Agent running", note: "Empty: stop", running: true },
+    { id: "steering", title: "Steering", note: "Text during a turn: send", running: true, text: "Only the main points, please." },
+    { id: "preparing", title: "Connecting", note: "Microphone is starting", voice: "preparing" },
+    { id: "recording", title: "Recording", note: "Level shown inside and around the pill", voice: "recording" },
+    { id: "transcribing", title: "Transcribing", note: "Busy: spinner", voice: "transcribing" },
+    { id: "disabled", title: "Disabled", note: "Input and action locked", disabled: true },
+    { id: "no-microphone", title: "Without microphone", note: "Empty: send disabled", noMicrophone: true },
   ] as const;
   return <div className="pill-states">
     {states.map((entry) => {
@@ -92,7 +93,7 @@ export function PillDemo() {
     setState("transcribing");
     timer.current = window.setTimeout(() => {
       setState("idle");
-      input.current?.insert("Fasse die Ergebnisse bitte kurz zusammen.");
+      input.current?.insert("Please summarize the results.");
     }, 1200);
   };
   const microphone: ChatMicrophone = {
@@ -116,15 +117,14 @@ export function PillDemo() {
   };
   return <div className="pill-demo pill-palette" data-theme={theme}>
     <header className="pill-demo-heading">
-      <div><h2>Eine Pill. Eine Aktion.</h2><p>Halten oder antippen zum Sprechen. Beim laufenden Agenten einfach weitertippen.</p></div>
-      <div className="pill-theme-switch" aria-label="Farbschema">
-        {(["light", "dark"] as const).map((value) => <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>{value === "light" ? "Hell" : "Dunkel"}</button>)}
+      <div><h2>Pill composer</h2><p>Hold or tap the button to speak. Type while the agent runs to steer it.</p></div>
+      <div className="pill-theme-switch" aria-label="Color scheme">
+        {(["light", "dark"] as const).map((value) => <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>{value === "light" ? "Light" : "Dark"}</button>)}
       </div>
     </header>
     <section className="pill-playground">
-      <span className="pill-eyebrow">AUSPROBIEREN</span>
       {conversation && <div className="pill-conversation"><ChatMessages messages={messages} running={running} detailMode="grouped" texts={texts} /></div>}
-      {menu && <p className="pill-help">Mikrofon, Pegel und Transkription sind hier simuliert. Ein kurzer Klick startet die Aufnahme, ein weiterer beendet sie. Halten und Loslassen funktioniert ebenfalls. Escape bricht ab.</p>}
+      {menu && <p className="pill-help">Microphone, level and transcription are simulated. A click starts the recording, a second click ends it. Holding and releasing works too. Escape cancels.</p>}
       <ChatInputToolbar
         handleRef={input}
         layout="pill"
@@ -137,7 +137,7 @@ export function PillDemo() {
         texts={texts}
         toolbarLeft={<HostButtons conversation={conversation} onMenu={() => setMenu(!menu)} onConversation={() => setConversation(!conversation)} />}
       />
-      <p className="pill-help">Enter sendet. Shift+Enter fügt eine Zeile ein. Die Aufnahme ist simuliert.</p>
+      <p className="pill-help">Enter sends. Shift+Enter adds a line. The recording is simulated.</p>
     </section>
     <PillStates />
   </div>;

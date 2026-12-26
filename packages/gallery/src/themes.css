@@ -36,6 +36,7 @@
     --qsl-border-soft: #d3e8dc;
     --qsl-border-strong: #86b39c;
     --qsl-radius: 0.9rem;
+    --qsl-bubble-radius: 24px 24px 4px 24px;
     --qsl-font: Georgia, "Times New Roman", serif;
 }
 
@@ -74,4 +75,15 @@
     --qsl-border: #3f5670;
     --qsl-border-soft: #2e4157;
     --qsl-border-strong: #6d8bae;
+}
+
+.terminal {
+    --qsl-font: Menlo, monospace;
+    --qsl-font-size: 18px;
+    --qsl-bubble-radius: 2px;
+    --qsl-secondary: #443282;
+    --qsl-border: #443282;
+    --qsl-foreground: #f5f3ff;
+    --qsl-background: #181732;
+    background: var(--qsl-background);
 }

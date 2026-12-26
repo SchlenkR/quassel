@@ -1,0 +1,60 @@
+.widget {
+    display: grid;
+    gap: 10px;
+}
+
+.widget-buttons {
+    display: flex;
+    gap: 8px;
+}
+
+.widget-days {
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 8px;
+}
+
+.widget-days > div {
+    display: grid;
+    align-content: start;
+    gap: 6px;
+}
+
+.widget-days span {
+    color: var(--qsl-muted-foreground);
+    font-size: 0.85em;
+}
+
+.widget-days button {
+    padding: 4px 8px;
+    border: 1px solid var(--qsl-border);
+    border-radius: 8px;
+    background: var(--qsl-background);
+    color: inherit;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+    cursor: pointer;
+}
+
+.widget-days button:hover {
+    background: var(--qsl-secondary);
+}
+
+.widget-share {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+}
+
+.widget-share strong {
+    color: var(--qsl-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.widget-share input {
+    grid-column: 1 / -1;
+    width: 100%;
+    margin: 0;
+    accent-color: var(--qsl-primary);
+}

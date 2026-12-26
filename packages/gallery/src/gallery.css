@@ -11,8 +11,10 @@ body {
 
 .shell {
     display: grid;
-    grid-template-columns: 240px 1fr;
+    grid-template-columns: 220px minmax(0, 1fr);
+    max-width: 1100px;
     height: 100%;
+    margin: 0 auto;
 }
 
 .menu {
@@ -22,8 +24,6 @@ body {
     flex-direction: column;
     gap: 2px;
     padding: 16px 12px;
-    border-right: 1px solid #c9c4d5;
-    background: #f3f2f7;
 }
 
 .menu h1 {
@@ -32,7 +32,13 @@ body {
     font-weight: 600;
 }
 
+.menu h1 a {
+    color: inherit;
+    text-decoration: none;
+}
+
 .menu-item {
+    display: block;
     padding: 6px 8px;
     border: 0;
     border-radius: 6px;
@@ -40,12 +46,13 @@ body {
     color: inherit;
     font: inherit;
     text-align: left;
+    text-decoration: none;
     cursor: pointer;
 }
 
 .menu-item:hover,
-.menu-item[aria-pressed="true"] {
-    background: #e1ddeb;
+.menu-item[aria-current] {
+    background: #f3f2f7;
 }
 
 .menu-title {
@@ -119,6 +126,10 @@ body {
     border-radius: 17px;
     background: #f3f2f7;
     overflow: hidden;
+}
+
+.stage-body-full {
+    margin-top: 24px;
 }
 
 .panel {
@@ -201,4 +212,94 @@ body {
 .plain-button:disabled {
     opacity: 0.45;
     cursor: default;
+}
+
+.scenes {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 16px;
+}
+
+.scenes-chat {
+    display: flex;
+    height: 150px;
+}
+
+.scenes-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    font-size: 12px;
+    color: #62586e;
+}
+
+.scenes-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 8px;
+    padding: 0 16px;
+}
+
+.scene {
+    padding: 8px 10px 6px;
+    border: 1px solid #d8d3e2;
+    border-radius: 9px;
+    background: #faf9fc;
+    color: inherit;
+    font: inherit;
+    font-size: 12px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.scene:hover {
+    background: #e9e5f1;
+}
+
+.scene[aria-pressed="false"] {
+    opacity: 0.4;
+}
+
+.scene > span {
+    display: block;
+    margin-top: 2px;
+}
+
+@media (max-width: 760px) {
+    .shell {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .menu {
+        flex-direction: row;
+        overflow-x: auto;
+        padding: 8px 12px;
+    }
+
+    .menu h1 {
+        margin: 4px 8px;
+    }
+
+    .menu-item {
+        flex: none;
+    }
+
+    .menu-note {
+        display: none;
+    }
+
+    .stage-head {
+        padding: 10px 12px 8px;
+    }
+
+    .stage-body {
+        margin: 0 12px 12px;
+    }
+
+    .stage-body-full {
+        margin-top: 8px;
+    }
 }

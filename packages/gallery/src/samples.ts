@@ -49,6 +49,97 @@ export const research: Message[] = [
   tool("t6", "run_tests", '{ "filter": "auth" }', undefined, 15),
 ];
 
+const notes = [
+  "## Version 2.4",
+  "",
+  "- Export any table as CSV.",
+  "- Search results load twice as fast.",
+  "- Dark mode follows the system.",
+].join("\n");
+
+export const checks: Message[] = [
+  { key: "plan", role: "thinking", text: "Check blockers.", closed: true, at: at(28) },
+  tool("search", "search_issues", '{ "version": "2.4" }', '{ "blockers": 0 }', 28),
+  tool("tests", "run_tests", '{ "suite": "all" }', '{ "passed": 248 }', 28),
+  tool("read", "read_file", '{ "path": "latency.csv" }', "2.3,240\n2.4,120", 29),
+];
+
+export const release: Message[] = [
+  { key: "request", role: "user", text: "Is 2.4 ready? Check search speed too.", at: at(28) },
+  ...checks,
+  {
+    key: "summary", role: "assistant", closed: true, at: at(29),
+    text: [
+      "**All 248 tests passed.** No open issue blocks the release.",
+      "",
+      "```latency",
+      "2.3,240",
+      "2.4,120",
+      "```",
+    ].join("\n"),
+  },
+];
+
+export const rollout: Message[] = [
+  { key: "request", role: "user", text: "How far along is the rollout?", at: at(41) },
+  {
+    key: "status", role: "assistant", closed: true, at: at(42),
+    text: [
+      "Version **2.4** is live in three of four regions.",
+      "",
+      "```progress",
+      "75",
+      "```",
+    ].join("\n"),
+  },
+];
+
+export const performanceReport: Message[] = [
+  { key: "request", role: "user", text: "How fast is search now?", at: at(48) },
+  {
+    key: "report", role: "assistant", closed: true, at: at(49),
+    text: [
+      "## Search latency",
+      "",
+      "Median latency fell by **50%** across 10,000 searches.",
+      "",
+      "| Percentile | Version 2.3 | Version 2.4 |",
+      "| --- | ---: | ---: |",
+      "| Median | 240 ms | 120 ms |",
+      "| 95th | 480 ms | 290 ms |",
+      "| 99th | 810 ms | 460 ms |",
+      "",
+      "Run the same benchmark locally.",
+      "",
+      "```sh",
+      "npm run bench -- search",
+      "```",
+    ].join("\n"),
+  },
+];
+
+const docs = { id: "docs", name: "Documentation" };
+const support = { id: "support", name: "Support" };
+const engineering = { id: "engineering", name: "Engineering" };
+
+export const channel: Message[] = [
+  {
+    key: "draft", role: "assistant", author: docs, at: at(34),
+    text: "Please review the **2.4** release notes.",
+    attachments: [{ name: "release-notes.md", mediaType: "text/markdown", size: notes.length, url: `data:text/markdown,${encodeURIComponent(notes)}` }],
+    reactions: [{ key: "Approved", count: 2, mine: true }],
+  },
+  { key: "review", role: "assistant", author: engineering, parentId: "draft", at: at(35), text: "The search numbers look right." },
+  { key: "edit", role: "user", author: support, parentId: "draft", at: at(36), text: "Can we link to the export guide?" },
+  { key: "checked", role: "user", author: support, at: at(37), text: "I added a link to the CSV export guide." },
+  {
+    key: "ready", role: "assistant", author: engineering, at: at(38),
+    badges: [{ label: "Released", tone: "success" }],
+    text: "@Support, can you post the notes today?",
+    mentions: [support],
+  },
+];
+
 export const report: Message[] = [
   { key: "report-request", role: "user", text: "How did our two demo sites perform in May?" },
   {
@@ -139,7 +230,7 @@ export const actions: Message[] = [
   {
     key: "q-1",
     role: "action",
-    text: "Which audience are the notes for?",
+    text: "Who will read the notes?",
     closed: true,
     at: at(30),
     action: { actionId: "c1", owner: "choice", payload: { options: ["Developers", "End users"] }, status: "approved", result: "End users" },
@@ -158,7 +249,7 @@ export const actions: Message[] = [
   {
     key: "q-2",
     role: "action",
-    text: "Which change should lead the notes?",
+    text: "Which change should come first?",
     closed: true,
     at: at(31),
     action: { actionId: "c2", owner: "choice", payload: { options: ["Dark mode", "Faster search", "CSV export"] } },
@@ -219,5 +310,46 @@ export const tokens: Message[] = [
     closed: true,
     at: at(22),
     action: { actionId: "k1", owner: null, payload: {}, status: "dismissed", result: null },
+  },
+];
+
+export const steering: Message[] = [
+  { key: "request", role: "user", text: "Run the release checks.", at: at(23) },
+  { key: "reply", role: "assistant", text: "I'll start with the desktop tests.", closed: true, at: at(24) },
+  { key: "follow", role: "user", text: "Include the mobile tests too.", steered: true, at: at(24) },
+  tool("find", "list_runs", "{}", '{ "suites": 2 }', 24),
+  tool("run", "run_tests", '{ "suite": "all" }', undefined, 24),
+];
+
+export const widgetActions: Message[] = [
+  { key: "w-u", role: "user", text: "Roll out version 2.4.", closed: true, at: at(30) },
+  {
+    key: "w-choice", role: "action", text: "Who gets it first?", closed: true, at: at(30),
+    action: { actionId: "w1", owner: "choice", payload: { options: ["Beta testers", "Everyone"] }, status: "approved", result: "Beta testers" },
+  },
+  {
+    key: "w-freeze", role: "action", text: "Freeze other releases?", closed: true, at: at(30),
+    action: { actionId: "w2", owner: "approval", payload: {}, status: "dismissed", result: "No other release is planned." },
+  },
+  {
+    key: "w-schedule", role: "action", text: "When should the rollout start?", closed: true, at: at(31),
+    action: {
+      actionId: "w3", owner: "schedule",
+      payload: {
+        days: [
+          { name: "Tue 14", times: ["09:00", "13:30"] },
+          { name: "Wed 15", times: ["10:00", "15:00"] },
+          { name: "Thu 16", times: ["08:30", "11:00"] },
+        ],
+      },
+    },
+  },
+  {
+    key: "w-share", role: "action", text: "How many users in the first step?", closed: true, at: at(31),
+    action: { actionId: "w4", owner: "share", payload: { share: 25 } },
+  },
+  {
+    key: "w-approval", role: "action", text: "Publish the release notes?", closed: true, at: at(32),
+    action: { actionId: "w5", owner: "approval", payload: {} },
   },
 ];

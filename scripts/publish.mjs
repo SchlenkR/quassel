@@ -68,8 +68,12 @@ run("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], pkgDir);
 run("pnpm", ["exec", "tailwindcss", "-i", "src/chat.css", "-o", join(out, "chat.css")], pkgDir);
 
 const readme = readFileSync(join(root, "README.md"), "utf8")
+  .replaceAll('src="docs/images/', `src="${rawUrl}/docs/images/`)
+  .replaceAll('srcset="docs/images/', `srcset="${rawUrl}/docs/images/`)
   .replaceAll("](docs/images/", `](${rawUrl}/docs/images/`)
+  .replaceAll("](#", `](${repoUrl}#`)
   .replaceAll("](docs/", `](${repoUrl}/blob/main/docs/`)
+  .replaceAll("](packages/gallery", `](${repoUrl}/tree/main/packages/gallery`)
   .replaceAll("](LICENSE)", `](${repoUrl}/blob/main/LICENSE)`);
 writeFileSync(join(out, "README.md"), readme);
 cpSync(join(root, "LICENSE"), join(out, "LICENSE"));

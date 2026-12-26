@@ -84,14 +84,6 @@
     border-bottom: 1px solid var(--qsl-border);
 }
 
-.pill-eyebrow {
-    display: block;
-    margin-bottom: 16px;
-    color: var(--qsl-muted-foreground);
-    font-size: 10px;
-    letter-spacing: 1.5px;
-}
-
 .pill-help {
     margin: 14px 8px 0;
 }
@@ -104,6 +96,7 @@
 
 .pill-states {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: 26px;
 }
 

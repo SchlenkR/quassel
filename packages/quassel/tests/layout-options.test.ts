@@ -27,7 +27,7 @@ const messages: Message[] = [
 type Options = Omit<Parameters<typeof ChatMessages>[0], "messages">;
 const render = (options: Options = {}, input = messages) => act(() => root.render(createElement(ChatMessages, { messages: input, detailMode: "grouped", announce: false, ...options })));
 
-test("user backgrounds fit their text by default and span the row on request without changing text width or alignment", () => {
+test("user backgrounds fit their text or span the row on request without changing text width or alignment", () => {
   render({ bubbleOptions: { maxWidth: 240, userBackgroundFullWidth: true } });
   const user = container.querySelector<HTMLElement>('[data-message="user"]')!;
   const background = user.querySelector<HTMLElement>('[data-chat="bubble-background"]')!;
@@ -40,14 +40,14 @@ test("user backgrounds fit their text by default and span the row on request wit
   assert.equal(content.style.maxWidth, "240px");
   assert.equal(content.textContent, "A short question");
   assert.equal(container.querySelector('[data-message="answer"] [data-chat="bubble-background"]'), null);
-  render({ bubbleOptions: { maxWidth: 240 } });
+  render({ bubbleOptions: { maxWidth: 240, userBackgroundFullWidth: false } });
   assert.equal(container.querySelector('[data-message="user"]')?.getAttribute("data-background-width"), "content");
   assert.equal(container.querySelector('[data-chat="bubble-background"]'), null);
   assert.equal(container.querySelector<HTMLElement>('[data-chat="bubble-content"]')?.style.maxWidth, "240px");
 });
 
-test("a user background width gives short and long messages the same box, also on narrow surfaces", () => {
-  render({ bubbleOptions: { userBackgroundFullWidth: "80%" } });
+test("short and long user messages get the same box by default, also on narrow surfaces", () => {
+  render();
   const user = container.querySelector<HTMLElement>('[data-message="user"]')!;
   const content = user.querySelector<HTMLElement>('[data-chat="bubble-content"]')!;
   assert.equal(user.dataset.backgroundWidth, "fixed");
@@ -68,7 +68,7 @@ test("the default user bubble keeps its surface, padding and width limit", () =>
   const bubble = container.querySelector("[data-message=user] [data-chat=bubble-content]")!;
   for (const name of [
     "qsl:border", "qsl:border-border", "qsl:bg-secondary", "qsl:rounded-[var(--qsl-bubble-radius,10px)]",
-    "qsl:px-[var(--qsl-bubble-padding-x,10px)]", "qsl:py-[var(--qsl-bubble-padding-y,3px)]",
+    "qsl:px-[var(--qsl-bubble-padding-x,12px)]", "qsl:py-[var(--qsl-bubble-padding-y,6px)]",
     "qsl:max-w-[86%]", "qsl:@max-[620px]/chat:max-w-full",
   ]) assert.ok(bubble.classList.contains(name), name);
 });

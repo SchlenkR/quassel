@@ -1,6 +1,7 @@
 # quassel
 
-quassel is a React chat library for streaming agent replies and team conversations.
+quassel is a chat library for streaming agent replies and team conversations.
+Use it in React or [on any web page](#without-react).
 
 <p align="center">
   <picture>
@@ -20,6 +21,7 @@ quassel is a React chat library for streaming agent replies and team conversatio
 - [Your own controls](#your-own-controls) in replies and in the input
 - [Your own widgets](#your-own-widgets) for dates, forms or approvals
 - [Team threads](#team-chats) and mentions
+- [Works without React](#without-react), with one import
 - [English and German labels](docs/guide.md#texts)
 - [Screen reader announcements](docs/guide.md#screen-readers)
 
@@ -166,6 +168,7 @@ When your app resolves the action, the result appears in the transcript.
 <ChatMessages
   messages={messages}
   renderAction={(action, text) => {
+    if (action.status) return;
     if (action.owner === "schedule") return <DatePicker question={text} days={action.payload} />;
     if (action.owner === "share") return <ShareSlider question={text} />;
   }}
@@ -247,5 +250,50 @@ export default LocalChat;
     <img src="docs/images/local.webp" width="544" alt="The local chat shows the reply Friday at 10:00, with the time in bold.">
   </picture>
 </p>
+
+## Without React
+
+Your page does not need React or a build step. Import one file and mount the chat in any element.
+The file contains React and the styles. It is about 350 KB compressed.
+
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/plain-dark.webp">
+    <img src="docs/images/plain.webp" width="544" alt="A plain HTML page shows a chat. The agent asks for a day and the page adds a date field and a Choose button above the input.">
+  </picture>
+</p>
+
+```html
+<div id="chat" style="height: 480px"></div>
+
+<script type="module">
+  import { mountChat } from "https://cdn.jsdelivr.net/npm/@schlenkr/quassel@0.21/embed/index.js";
+
+  const chat = mountChat(document.querySelector("#chat"), {
+    onSend: (text) => chat.dispatch({ kind: "user", text }),
+  });
+</script>
+```
+
+Pass each event of your agent to `chat.dispatch`. Most options have the same names as in React.
+Your own widgets are plain DOM nodes or text.
+
+There is also a custom element for Vue, Svelte, Angular or server-rendered pages:
+
+```html
+<quassel-chat style="height: 480px"></quassel-chat>
+
+<script type="module">
+  import { defineChatElement } from "https://cdn.jsdelivr.net/npm/@schlenkr/quassel@0.21/embed/index.js";
+
+  defineChatElement();
+  const chat = document.querySelector("quassel-chat");
+  chat.addEventListener("quassel-send", (event) => {
+    chat.dispatch({ kind: "user", text: event.detail.text });
+  });
+</script>
+```
+
+[Try it](https://schlenkr.github.io/quassel/#plain) | [All options](docs/guide.md#without-react)
 
 [Playground](https://schlenkr.github.io/quassel/) | [Guide](docs/guide.md) | [Gallery source](packages/gallery) | [Upgrade notes](docs/guide.md#upgrading) | [MIT](LICENSE)

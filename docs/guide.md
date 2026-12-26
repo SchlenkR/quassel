@@ -1,6 +1,7 @@
 # quassel - Build guide
 
 quassel supplies React components for a transcript, a message box and pending actions.
+Pages without React use the same chat through [`@schlenkr/quassel/embed`](#without-react).
 Your app owns the messages, the connection and the callbacks for sending, stopping and
 dismissing actions. You can pass a list of messages directly or use the event contract
 on the client and server.
@@ -24,7 +25,7 @@ with the people who will use it.
 
 ## Setup
 
-Use React and React DOM 18 or 19 for the UI.
+Use React and React DOM 18 or 19 for the UI. The `embed` entry brings its own React.
 
 ```sh
 npm install @schlenkr/quassel
@@ -34,6 +35,7 @@ npm install @schlenkr/quassel
 |---|---|
 | `@schlenkr/quassel` | React building blocks, `QuasselProvider`, types, texts, `announce`, `markdownPlainText` |
 | `@schlenkr/quassel/events` | Event contract, `applyEvent`, attachment limits and validation, without React - for the backend too |
+| `@schlenkr/quassel/embed` | `mountChat` and `defineChatElement` for pages [without React](#without-react), with React and the styles inside |
 | `@schlenkr/quassel/chat.css` | Compiled stylesheet: theme variables, scoped reset, all utilities in use |
 
 Runtime dependencies: `@base-ui/react`, `class-variance-authority`, `cn`, `lucide-react`,
@@ -857,6 +859,74 @@ and transformed ancestors of the composer. Its colors are read from the button's
   `copyChatText`, `copyChatHtml`, `createChatScroll`, `ChatSendContext`, `formatElapsed(ms, texts)` and
   `useElapsed(startMs)` (elapsed time on the shared tick, e.g. for custom `renderTool` renderings).
 
+### Without React
+
+`@schlenkr/quassel/embed` shows the whole chat on any page. The host does not see React:
+it passes data and DOM nodes. Do not use this entry in a React app; it brings a second React.
+
+```ts
+import { mountChat } from "@schlenkr/quassel/embed";
+
+const chat = mountChat(document.querySelector("#chat")!, {
+  messages: [{ key: "1", role: "assistant", text: "Hello." }],
+  detailMode: "chips",
+  composer: { layout: "pill", rows: 1 },
+  onSend: (text, files) => connection.send(text, files),
+  onStop: () => connection.stop(),
+});
+
+connection.subscribe((event) => chat.dispatch(event));
+```
+
+The target needs a height. The chat fills it and scrolls inside. Without a bundler, import
+`https://cdn.jsdelivr.net/npm/@schlenkr/quassel@0.21/embed/index.js`.
+
+`mountChat(target, options)` returns:
+
+| Member | Meaning |
+|---|---|
+| `messages` | the current messages |
+| `dispatch(event)` | applies one [event](#quasselevents---the-contract) with `applyEvent`; `status` also sets `running` |
+| `update(options)` | changes the given options and keeps the others |
+| `insert(text)`, `focus()` | replace the draft, focus the input |
+| `unmount()` | removes the chat from the page |
+
+The options of `ChatPanel` and `ChatMessages` keep their names. The settings of
+`ChatInputToolbar` are in `composer`. Without `onSend` the chat has no input. `portalContainer`
+is an option too.
+
+**Own content.** Where a React component returns elements, the host returns a DOM node, text or
+`undefined` for quassel's default. This applies to `renderAction`, `renderTool`, `renderCard`,
+`renderAttachment`, `renderAvatar`, the other `render...` options, `bar`, `toolbarLeft`,
+`toolbarRight`, `replaceInput`, `working`, `emptyState`, icons and the code block renderers.
+
+```ts
+mountChat(target, {
+  renderAction: (action, question) => {
+    if (action.status) return undefined;
+    const button = document.createElement("button");
+    button.textContent = `${question} Confirm`;
+    button.onclick = () => connection.resolve(action.actionId);
+    return button;
+  },
+});
+```
+
+A render function runs once per item and again when the item changes. The node stays the same
+in between, so a half-filled form keeps its state. Declare the render functions once: a new
+function in `update` builds the nodes again. A node can only be in one place. quassel copies
+icons, so listeners on icon nodes do not work.
+
+**Custom element.** `defineChatElement()` registers `<quassel-chat>`. Pass another name if you
+need one. The element has the properties `options`, `messages` and `running` and the methods
+`update`, `dispatch` and `insert`. It sends `quassel-send` with `detail.text` and
+`detail.attachments`, and `quassel-stop`. An `onSend` or `onStop` in `options` replaces the event.
+Set a height in CSS.
+
+**Styles.** The entry adds a `<style data-quassel-styles>` element at the start of `<head>`, once
+per page. Set `injectStyles: false` when the page loads `chat.css` itself, for example because of
+a strict Content Security Policy. [Variables](#variables) and [dark mode](#dark-mode) work as in React.
+
 ### Texts
 
 All labels live in `ChatTexts`. The package exports complete `englishTexts` and `germanTexts`
@@ -1194,6 +1264,11 @@ reloads the file on every change.
 
 ## Upgrading
 
+### Upgrading from 0.20
+
+`@schlenkr/quassel/embed` is new and changes nothing for React hosts. The text field in the pill
+composer no longer draws a focus ring of its own; the border of the pill shows the focus.
+
 ### Upgrading from 0.19
 
 The status row no longer displays `texts.working` as visible text. It shows an animated dot
@@ -1299,7 +1374,8 @@ In Activity, expand groups to inspect steps and errors, compare all three system
 switch between a running step and the waiting state. Layout includes day dividers and controls
 for timestamp position, side, spacing and frequency. Markdown shows a report with narrow and
 wide tables. Your own widgets shows a date picker, a slider and an approval of the host above the
-input, and resolved actions in the transcript.
+input, and resolved actions in the transcript. Without React shows `plain.html`, a page that uses
+`mountChat` and builds its date form from DOM nodes.
 Input bar shows one entry, several entries, overflow behind "+ N" and an entry that waits for
 the user.
 Other demos cover read-only chats, tool labels and summaries, input with a simulated agent,
@@ -1313,7 +1389,8 @@ The examples use a base size of 18px, or 15px in the step comparison.
 To reproduce the pictures, attach `template.md` in `release`, expand the group in `checks`
 and attach `release-notes.md` to the third pill in `composers`.
 Send `Friday at **10:00**.` in `local`. The animation shows twelve built-in scenes side by side.
-A single indicator plays one scene at a time.
+A single indicator plays one scene at a time. The picture of the page without React is
+`plain.html` (`?theme=dark` for the dark version) after one message.
 
 The showcase also includes `agent` (a tool call running for 1:40 when the scene opens),
 `details`, `party`, `team` and `themes`. In `questions` (also named `actions`), resolved actions
@@ -1338,7 +1415,7 @@ The version counts up by itself: the release takes the patch after the latest ve
 writes it to `packages/quassel/package.json`; a minor or major step is set there by hand beforehand.
 In VS Code, `Tasks: Run Build Task` offers `quassel: release` (token from `npm_key`) and the dry run.
 The script (`scripts/publish.mjs`) checks the types, bundles `index` and `events` with esbuild
-(dependencies stay external), generates the declarations with tsc, builds `chat.css` with the
+(dependencies stay external), bundles `embed` with all dependencies and the stylesheet, generates the declarations with tsc, builds `chat.css` with the
 Tailwind CLI and writes its own `package.json` with the built paths. It copies the root
 README and rewrites image and link paths to point to `main`. Make sure the referenced
 files are on that branch before releasing. The script takes the token from

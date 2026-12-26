@@ -132,6 +132,11 @@ body {
     margin-top: 24px;
 }
 
+.plain-page {
+    flex: 1;
+    border: 0;
+}
+
 .panel {
     flex: 1;
 }

@@ -41,6 +41,7 @@ const DEMOS = [
   { id: "team", title: "Team chat", note: "Authors, threads, reactions, mentions" },
   { id: "themes", title: "Themes", note: "Only --qsl-* overridden" },
   { id: "slots", title: "Slots", note: "Custom buttons through QuasselProvider" },
+  { id: "plain", title: "Without React", note: "mountChat on a plain HTML page" },
 ] as const;
 
 type DemoId = (typeof DEMOS)[number]["id"];
@@ -122,6 +123,11 @@ export function App() {
         {demo === "team" && <TeamDemo />}
         {demo === "themes" && <ThemeDemo />}
         {demo === "slots" && <SlotDemo />}
+        {demo === "plain" && (
+          <Stage title="Without React" note="An HTML page of its own: mountChat shows the chat, the date form is made of plain DOM nodes.">
+            <iframe className="plain-page" src="./plain.html" title="quassel without React" />
+          </Stage>
+        )}
       </main>
     </div>
   );

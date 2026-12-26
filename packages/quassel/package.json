@@ -1,7 +1,7 @@
 {
   "name": "@schlenkr/quassel",
-  "version": "0.20.0",
-  "description": "Chat building blocks for React: streaming transcript with thinking and tool steps, input card, themable Tailwind styles and an event contract",
+  "version": "0.21.0",
+  "description": "Chat building blocks for React and plain HTML pages: streaming transcript with thinking and tool steps, input card, themable Tailwind styles and an event contract",
   "license": "MIT",
   "author": "Ronald Schlenker",
   "repository": {
@@ -9,7 +9,7 @@
     "url": "git+https://github.com/SchlenkR/quassel.git"
   },
   "homepage": "https://github.com/SchlenkR/quassel#readme",
-  "keywords": ["chat", "react", "llm", "agent", "streaming", "ui", "tailwind"],
+  "keywords": ["chat", "react", "llm", "agent", "streaming", "ui", "tailwind", "custom-element"],
   "type": "module",
   "sideEffects": ["*.css"],
   "publishConfig": {
@@ -19,6 +19,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./events": "./src/events.ts",
+    "./embed": "./src/embed.tsx",
     "./chat.css": "./build/chat.css"
   },
   "scripts": {

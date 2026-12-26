@@ -1,0 +1,40 @@
+html, body, #chat {
+    height: 100%;
+    margin: 0;
+}
+
+body {
+    background: var(--qsl-background);
+    color: var(--qsl-foreground);
+}
+
+.date-form {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.date-form p {
+    flex: 1 0 100%;
+    margin: 0;
+}
+
+.date-form input, .date-form button {
+    padding: 4px 10px;
+    border: 1px solid var(--qsl-border);
+    border-radius: 8px;
+    background: var(--qsl-background);
+    color: inherit;
+    font: inherit;
+}
+
+.date-form button {
+    background: var(--qsl-primary);
+    color: var(--qsl-primary-foreground);
+    cursor: pointer;
+}
+
+[data-theme="dark"] .date-form input {
+    color-scheme: dark;
+}

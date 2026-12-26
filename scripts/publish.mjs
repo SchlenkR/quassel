@@ -67,6 +67,24 @@ await build({
 run("pnpm", ["exec", "tsc", "-p", "tsconfig.build.json"], pkgDir);
 run("pnpm", ["exec", "tailwindcss", "-i", "src/chat.css", "-o", join(out, "chat.css")], pkgDir);
 
+// Everything in one place for pages without React or a bundler: React, the dependencies and the stylesheet.
+await build({
+  entryPoints: { index: join(pkgDir, "src/embed.tsx") },
+  outdir: join(out, "embed"),
+  bundle: true,
+  splitting: true,
+  minify: true,
+  format: "esm",
+  platform: "browser",
+  target: "es2022",
+  jsx: "automatic",
+  legalComments: "eof",
+  define: {
+    "process.env.NODE_ENV": '"production"',
+    QUASSEL_CSS: JSON.stringify(readFileSync(join(out, "chat.css"), "utf8")),
+  },
+});
+
 const readme = readFileSync(join(root, "README.md"), "utf8")
   .replaceAll('src="docs/images/', `src="${rawUrl}/docs/images/`)
   .replaceAll('srcset="docs/images/', `srcset="${rawUrl}/docs/images/`)
@@ -93,6 +111,7 @@ const manifest = {
   exports: {
     ".": entry("index"),
     "./events": entry("events"),
+    "./embed": { types: "./embed.d.ts", default: "./embed/index.js" },
     "./chat.css": "./chat.css",
   },
   dependencies: source.dependencies,

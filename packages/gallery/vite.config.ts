@@ -7,7 +7,7 @@ export default defineConfig({
   server: { port: 3210 },
   build: {
     rollupOptions: {
-      input: { index: "index.html", showcase: "showcase.html" },
+      input: { index: "index.html", showcase: "showcase.html", plain: "plain.html" },
     },
   },
 });

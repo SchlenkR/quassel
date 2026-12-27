@@ -82,7 +82,7 @@ export function App() {
           {demo === "activity" && <ActivityDemo />}
           {demo === "views" && <ViewsDemo />}
           {demo === "scenes" && <Stage demo="scenes" plain><ScenesDemo /></Stage>}
-          {demo === "markdown" && <Stage demo="markdown"><ChatMessages messages={report} maxWidth={660} /></Stage>}
+          {demo === "markdown" && <Stage demo="markdown"><ChatMessages messages={report} /></Stage>}
           {demo === "layout" && <LayoutDemo />}
           {demo === "tools" && <ToolLabelDemo />}
           {demo === "input" && <InputDemo />}
@@ -131,6 +131,7 @@ const layoutMessages = [...research, ...steps.map((message) => ({
 }))];
 
 function LayoutDemo() {
+  const [width, setWidth] = useState<"full" | "600">("full");
   const [userWidth, setUserWidth] = useState<"content" | "80%" | "full">("80%");
   const [position, setPosition] = useState<"below" | "above" | "aside">("below");
   const [align, setAlign] = useState<"start" | "end" | "message">("end");
@@ -139,6 +140,7 @@ function LayoutDemo() {
   const [indent, setIndent] = useState(0);
   return (
     <Stage demo="layout" controls={<>
+        <Toggles label="Width" onChange={setWidth} value={width} values={["full", "600"]} />
         <label className="control">User background<select value={userWidth} onChange={(event) => setUserWidth(event.target.value as typeof userWidth)}>
           <option value="content">Fits the text</option><option value="80%">80% of the row</option><option value="full">Full row</option>
         </select></label>
@@ -154,7 +156,7 @@ function LayoutDemo() {
         <label className="control">Gap<input type="range" min={0} max={24} value={gap} onChange={(event) => setGap(Number(event.target.value))} />{gap} px</label>
         <label className="control">Indent<input type="range" min={0} max={48} value={indent} onChange={(event) => setIndent(Number(event.target.value))} />{indent} px</label>
     </>}>
-      <ChatMessages messages={layoutMessages} detailMode="grouped" showTimestamps bubbleOptions={{ userBackgroundFullWidth: userWidth === "80%" ? userWidth : userWidth === "full" }}
+      <ChatMessages messages={layoutMessages} maxWidth={width === "full" ? undefined : Number(width)} detailMode="grouped" showTimestamps bubbleOptions={{ userBackgroundFullWidth: userWidth === "80%" ? userWidth : userWidth === "full" }}
         timestampOptions={{ position, align, show, gap, indent, timeZone: "UTC", showDaySeparators: true }} />
     </Stage>
   );
@@ -166,7 +168,7 @@ function ToolLabelDemo() {
   return (
     <Stage demo="tools" controls={<>
       <Toggles label="View" onChange={setDetailMode} value={detailMode} values={DETAIL_MODES} />
-      <Check checked={summaries} label="Own summary per turn" onChange={setSummaries} />
+      <Check checked={summaries} label="Custom summary per turn" onChange={setSummaries} />
     </>}>
       <ToolDemo detailMode={detailMode} summaries={summaries} />
     </Stage>
@@ -206,7 +208,6 @@ function InputDemo() {
             </>}
           />
         }
-        maxWidth={760}
         scrollOnSend
       >
         <ChatMessages
@@ -287,7 +288,7 @@ function WidgetDemo() {
   };
   return (
     <Stage demo="widgets">
-      <ChatPanel className="panel" composer={<ChatInputToolbar onSend={ask} rows={1} />} maxWidth={760}>
+      <ChatPanel className="panel" composer={<ChatInputToolbar onSend={ask} rows={1} />}>
         <ChatMessages
           messages={messages}
           describeAction={describeWidget}
@@ -322,7 +323,7 @@ function ThemeDemo() {
   return (
     <Stage demo="themes" controls={<Toggles label="Theme" onChange={setTheme} value={theme} values={Object.keys(THEMES) as Theme[]} />}>
       <div className={`theme-canvas ${THEMES[theme]}`} data-theme={scheme}>
-        <ChatPanel className="panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} />} maxWidth={760}>
+        <ChatPanel className="panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} />}>
           <ChatMessages detailMode="chips" messages={steps as Message[]} />
         </ChatPanel>
       </div>

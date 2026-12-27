@@ -48,7 +48,6 @@ export function ViewsDemo() {
             toolbarLeft={modes.length > 1 && <><DetailModeSwitch mode={mode} modes={modes} onChange={setChosen} /><span className="view-name">{mode}</span></>}
           />
         }
-        maxWidth={760}
         scrollOnSend
       >
         <ChatMessages

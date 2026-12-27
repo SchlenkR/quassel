@@ -44,7 +44,8 @@ Demos: [tool labels](https://schlenkr.github.io/quassel/#tools), [views and lock
 
 ## Activity indicator
 
-The indicator below the last message is visible while `running` is set. 135 scenes are built in.
+The indicator below the last message is visible while `running` is set, except while reply text
+streams. 135 scenes are built in.
 `activityScenes` takes a selection, [custom scenes](docs/guide.md#activity-scenes) or both.
 
 <p align="center">
@@ -52,7 +53,7 @@ The indicator below the last message is visible while `running` is set. 135 scen
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/activity-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/activity-still.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/activity-dark.webp">
-    <img src="docs/images/activity.webp" width="544" alt="Twelve activity scenes, among them a basketball, ducks, a train, a hamster wheel and a rocket.">
+    <img src="docs/images/activity.webp" width="544" alt="A run in the chat. Below the active step a basketball, ducks, a train, a hamster wheel and a rocket play one after another. The reply takes their place.">
   </picture>
 </p>
 

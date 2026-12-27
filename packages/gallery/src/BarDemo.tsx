@@ -122,7 +122,7 @@ export function BarDemo() {
   };
   return (
     <Stage demo="bar" controls={<Toggles label="Entries" onChange={(entry) => { setSetup(entry); setAnswered(false); }} value={setup} values={SETUPS} />}>
-      <ChatPanel bar={entries[setup]} className="panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} />} maxWidth={760}>
+      <ChatPanel bar={entries[setup]} className="panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} />}>
         <ChatMessages messages={research} />
       </ChatPanel>
     </Stage>

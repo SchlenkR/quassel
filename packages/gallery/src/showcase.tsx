@@ -1,4 +1,4 @@
-import { useReducer, useRef, useState, type ReactNode } from "react";
+import { useEffect, useReducer, useRef, useState, type ReactNode } from "react";
 import { createRoot } from "react-dom/client";
 import {
   activityScenes,
@@ -20,7 +20,7 @@ import "@schlenkr/quassel/chat.css";
 import "./themes.css";
 import "./showcase.css";
 import { ChoiceCard } from "./ChoiceCard";
-import { actions, channel, checks, party, performanceReport, release, research, rollout, steering, steps, tokens, widgetActions } from "./samples";
+import { actions, activityRun, channel, checks, party, performanceReport, release, research, rollout, steering, steps, tokens, widgetActions } from "./samples";
 import { englishTexts as texts } from "./texts";
 import { PillStates } from "./PillDemo";
 import { TeamChat } from "./TeamDemo";
@@ -310,6 +310,38 @@ function SteeringScene() {
   );
 }
 
+const { basketball, ducks, train, hamsterWheel, rocket, popcorn, helicopter, burger, golf, frog, pancake, volcano } = activityScenes;
+const playedScenes = { basketball, ducks, train, hamsterWheel, rocket, popcorn, helicopter, burger, golf, frog, pancake, volcano };
+
+function ActivityRunScene() {
+  const [running, setRunning] = useState(true);
+  const [messages, dispatch] = useReducer(applyEvent, [{ key: "request", role: "user", text: "Is 2.4 ready for release?" }]);
+  useEffect(() => {
+    const timers = activityRun.map(({ seconds, event }) => setTimeout(() => {
+      if (event.kind === "status") setRunning(event.running);
+      else dispatch(event.kind === "tool" ? { ...event, at: new Date().toISOString() } : event);
+    }, seconds * 1000));
+    return () => timers.forEach(clearTimeout);
+  }, []);
+  return (
+    <Frame className="showcase-example showcase-activity">
+      <ChatPanel
+        className="showcase-panel"
+        composer={<ChatInputToolbar onSend={noop} onStop={() => setRunning(false)} rows={1} running={running} texts={texts} />}
+      >
+        <ChatMessages
+          activityScenes={playedScenes}
+          describeTool={describeTool}
+          detailMode="grouped"
+          messages={messages}
+          running={running}
+          texts={texts}
+        />
+      </ChatPanel>
+    </Frame>
+  );
+}
+
 function Stop({ onClick, label }: QuasselStopButtonProps) {
   return (
     <button className="showcase-stop" type="button" aria-label={label} onClick={onClick}>
@@ -454,6 +486,7 @@ function HostScene() {
 }
 
 const tour = {
+  activity: ActivityRunScene,
   checks: StepScene,
   styles: StyleScene,
   controls: ControlScene,

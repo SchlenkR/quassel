@@ -111,6 +111,12 @@ body {
     padding: 14px 8px 0;
 }
 
+.showcase-activity {
+    --qsl-font-size: 13px;
+    width: 340px;
+    height: 330px;
+}
+
 .showcase-inputs {
     display: grid;
     gap: 18px;

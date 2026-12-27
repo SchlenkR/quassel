@@ -46,8 +46,10 @@ body {
 
 .shell {
     display: grid;
-    grid-template-columns: 232px minmax(0, 1fr);
+    grid-template-columns: 216px minmax(0, 1fr);
+    max-width: 1400px;
     min-height: 100dvh;
+    margin: 0 auto;
 }
 
 .menu {
@@ -57,10 +59,8 @@ body {
     display: flex;
     flex-direction: column;
     height: 100dvh;
-    padding: 20px 12px 14px;
+    padding: 24px 0 12px 12px;
     overflow-y: auto;
-    border-right: 1px solid var(--qsl-border-soft);
-    background: var(--qsl-background);
 }
 
 .menu h1 {
@@ -86,17 +86,17 @@ body {
 }
 
 .menu h2 {
-    margin: 16px 10px 4px;
-    color: var(--qsl-muted-foreground);
-    font-size: 12px;
-    font-weight: 500;
+    margin: 12px 10px 3px;
+    font-size: 14px;
+    font-weight: 650;
+    letter-spacing: -0.1px;
 }
 
 .menu nav a {
     display: block;
-    padding: 4px 10px;
+    padding: 3px 10px 3px 22px;
     border-radius: 7px;
-    color: inherit;
+    color: var(--qsl-muted-foreground);
     font-size: 13px;
     text-decoration: none;
 }
@@ -107,13 +107,14 @@ body {
 
 .menu nav a[aria-current] {
     background: var(--qsl-secondary);
+    color: var(--qsl-foreground);
     font-weight: 600;
 }
 
 .menu footer {
     display: grid;
     gap: 10px;
-    padding: 18px 10px 0;
+    padding: 14px 10px 0;
     font-size: 12px;
 }
 
@@ -132,10 +133,8 @@ body {
     display: flex;
     flex-direction: column;
     width: 100%;
-    max-width: 1040px;
     min-width: 0;
     height: max(100dvh, 640px);
-    margin: 0 auto;
     padding: 26px 32px 28px;
 }
 
@@ -173,7 +172,6 @@ body {
 }
 
 .stage-head p {
-    max-width: 720px;
     margin: 6px 0 0;
     color: var(--qsl-muted-foreground);
     text-wrap: pretty;
@@ -339,7 +337,7 @@ body {
 .composer-example {
     display: grid;
     gap: 12px;
-    width: min(640px, calc(100% - 48px));
+    width: calc(100% - 48px);
     margin: 24px auto;
 }
 
@@ -554,7 +552,7 @@ body {
         gap: 10px 14px;
         height: auto;
         padding: 12px 16px;
-        border-right: 0;
+        background: var(--qsl-background);
         border-bottom: 1px solid var(--qsl-border-soft);
     }
 

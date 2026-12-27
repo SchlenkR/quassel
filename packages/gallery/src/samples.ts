@@ -1,4 +1,4 @@
-import type { Message } from "@schlenkr/quassel";
+import type { ChatEvent, Message } from "@schlenkr/quassel";
 
 const at = (minute: number) => `2026-09-26T09:${String(minute).padStart(2, "0")}:00Z`;
 
@@ -319,6 +319,32 @@ export const steering: Message[] = [
   { key: "follow", role: "user", text: "Include the mobile tests too.", steered: true, at: at(24) },
   tool("find", "list_runs", "{}", '{ "suites": 2 }', 24),
   tool("run", "run_tests", '{ "suite": "all" }', undefined, 24),
+];
+
+interface TimedEvent {
+  seconds: number;
+  event: ChatEvent;
+}
+
+const streamed = (seconds: number, sequence: number, text: string): TimedEvent[] => (text.match(/\S+\s*/g) ?? []).map((delta, index) => ({
+  seconds: seconds + index * 0.12,
+  event: { kind: "text", delta, cursor: { conversationId: "activity", sequence, offset: 0 } },
+}));
+
+const called = (seconds: number, duration: number, name: string, args: string, result: string): TimedEvent[] => [
+  { seconds, event: { kind: "tool", id: name, name, arguments: args } },
+  { seconds: seconds + duration, event: { kind: "tool-result", id: name, result } },
+];
+
+export const activityRun: TimedEvent[] = [
+  ...streamed(0.8, 1, "I'll check the open issues, then the tests."),
+  ...called(2.6, 3.4, "search_issues", '{ "milestone": "2.4" }', '{ "open": 1 }'),
+  ...called(6.1, 2.5, "read_issue", '{ "id": 418 }', "Move the search index"),
+  ...called(8.7, 2.7, "read_file", '{ "path": "CHANGELOG.md" }', "# 2.4"),
+  ...called(11.5, 8, "run_tests", '{ "suite": "all" }', "214 passed"),
+  ...streamed(20, 2, "All 214 tests pass. One issue is open, and it does not block the release."),
+  { seconds: 22.4, event: { kind: "turn-done" } },
+  { seconds: 22.4, event: { kind: "status", running: false } },
 ];
 
 export const widgetActions: Message[] = [

@@ -29,9 +29,12 @@ test("a host without React sends events and sees them in the transcript", async 
   assert.match(target.textContent!, /When do we ship\?/);
   assert.equal(target.querySelector("strong, [data-streamdown=strong]")?.textContent, "Friday");
   assert.equal(chat.messages.length, 2);
-  assert.ok(target.querySelector("[data-chat=working-dot], [data-chat=working]"));
+  const working = () => target.querySelector("[data-chat=working-dot], [data-chat=working]") !== null;
+  assert.equal(working(), false);
+  await run(() => chat.dispatch({ kind: "turn-done" }));
+  assert.equal(working(), true);
   await run(() => chat.dispatch({ kind: "status", running: false }));
-  assert.equal(target.querySelector("[data-chat=working-dot], [data-chat=working]"), null);
+  assert.equal(working(), false);
   await run(() => chat.unmount());
   assert.equal(target.childNodes.length, 0);
 });

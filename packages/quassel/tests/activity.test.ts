@@ -58,19 +58,31 @@ test("the default signal follows waiting, a step, streaming text and completion"
   assert.equal(status(), null);
 });
 
-test("the working slot keeps its place while the signal moves to a step or text and back", () => {
+test("the working row stays through waiting and steps and is gone while a reply streams", () => {
   const slot = () => container.querySelectorAll("[data-chat-block=working]").length;
   const animation = () => container.querySelector("[data-chat-block=working] canvas");
   const complete = applyEvent(tools, { kind: "tool-result", id: "check", result: "ok" });
+  const reply = applyEvent(complete, { kind: "text", cursor, delta: "Line" });
   render([]);
   const first = animation();
   assert.ok(first);
-  for (const messages of [tools, complete, applyEvent(complete, { kind: "text", cursor, delta: "Line" })]) {
+  for (const messages of [tools, complete]) {
     render(messages);
     assert.equal(slot(), 1);
-    assert.equal(animation(), first);
-    assert.equal(status() === null, container.querySelector("[data-chat=working-dot]") !== null);
+    assert.ok(animation() === first);
   }
+  for (const messages of [reply, applyEvent(reply, { kind: "user", text: "Include totals" })]) {
+    render(messages);
+    assert.equal(slot(), 0);
+    render(messages, { working: createElement("span") });
+    assert.equal(slot(), 1);
+    render(messages, { transcriptMode: "latest" });
+    assert.equal(slot(), 0);
+  }
+  render(applyEvent(reply, { kind: "tool", id: "read", name: "Read", arguments: "{}" }));
+  assert.ok(animation());
+  render(applyEvent(reply, { kind: "turn-done" }));
+  assert.ok(animation());
   render(tools, { running: false });
   assert.equal(slot(), 0);
 });

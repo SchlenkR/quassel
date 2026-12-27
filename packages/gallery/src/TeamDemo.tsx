@@ -97,7 +97,6 @@ export function TeamChat({ texts, initialThread }: { texts?: Partial<ChatTexts>;
     <ChatPanel
       className="panel showcase-panel"
       composer={<ChatInputToolbar onSend={send} rows={1} texts={{ ...texts, placeholder: thread ? "Reply in thread ..." : "Message #workshop ..." }} />}
-      maxWidth={760}
     >
       {thread && <div className="team-thread-bar"><button className="toggle" onClick={() => setThread(undefined)} type="button">Back to #workshop</button></div>}
       <ChatMessages

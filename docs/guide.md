@@ -398,11 +398,11 @@ answer has a narrow caret.
 
 #### Activity scenes
 
-The status row below the last message is present for the whole run, so the layout does not
-shift. It contains an animated dot that plays the scenes in random order without a pause. A scene
-repeats after at least half of the others. The scenes use `--qsl-muted-foreground` and
-`--qsl-primary`. While neither a step nor text
-carries the signal, the row is a `status` that reads `texts.working` ("Working ...") to screen readers.
+The status row below the last message contains an animated dot that plays the scenes in random
+order. A scene repeats after at least half of the others. The row is present while the agent waits,
+thinks or uses tools. A streaming reply takes its place. The scenes use `--qsl-muted-foreground`
+and `--qsl-primary`. While no step carries the signal, the row is a `status` that reads
+`texts.working` ("Working ...") to screen readers.
 
 `activityScenes` on `ChatMessages` sets the scenes: a selection of the built-in ones, custom
 scenes or both.
@@ -1258,6 +1258,9 @@ reloads the file on every change.
 
 ### Upgrading from 0.21.0
 
+The status row with the activity indicator is not rendered while reply text streams. A custom
+`working` node is not affected.
+
 A custom code block that is still streaming below other text now reports `complete: false`. Before,
 it could report `true` too early. The scrollbar of wide tables and code blocks is thin and has no
 track. `ActivityIndicator` stays sharp when CSS makes it larger than 60 by 24 pixels.
@@ -1269,8 +1272,7 @@ composer no longer draws a focus ring of its own; the border of the pill shows t
 
 ### Upgrading from 0.19
 
-The status row no longer displays `texts.working` as visible text. It shows an animated dot
-throughout the run. Screen readers still get the label when no visible step or streaming
+The status row no longer displays `texts.working` as visible text. It shows an animated dot. Screen readers still get the label when no visible step or streaming
 reply signals activity. A custom `working` node keeps a visible label, for example
 `working={<span>Working ...</span>}`.
 
@@ -1384,15 +1386,14 @@ Other demos: read-only transcript, tool labels and summaries, input with a simul
 chat, themes, slots.
 
 Open `showcase.html?scene=release` on the gallery server for the first README image.
-The other scenes are `checks`, `composers`, `steering`, `styles`, `controls`, `widgets`,
+The other scenes are `checks`, `activity`, `composers`, `steering`, `styles`, `controls`, `widgets`,
 `channel`, `report` and `local`. Append `&theme=dark` for the dark version.
 The examples use a base size of 18px, or 15px in the step comparison.
 
 To reproduce the pictures, attach `template.md` in `release`, expand the group in `checks`
 and attach `release-notes.md` to the third pill in `composers`.
-Send `Friday at **10:00**.` in `local`. The animation shows twelve built-in scenes side by side.
-A single indicator plays one scene at a time. The picture of the page without React is
-`plain.html` (`?theme=dark` for the dark version) after one message.
+Send `Friday at **10:00**.` in `local`. `activity` plays one run of 24 seconds. The picture of
+the page without React is `plain.html` (`?theme=dark` for the dark version) after one message.
 
 The showcase also includes `agent` (a tool call running for 1:40 when the scene opens),
 `details`, `party`, `team` and `themes`. In `questions` (also named `actions`), resolved actions

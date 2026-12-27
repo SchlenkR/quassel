@@ -9,7 +9,6 @@ let sequence = 0;
 const wait = (milliseconds: number) => new Promise((resolve) => setTimeout(resolve, milliseconds));
 
 const chat = mountChat(document.querySelector<HTMLElement>("#chat")!, {
-  maxWidth: 760,
   composer: { rows: 1, attachments: false },
   detailMode: "chips",
   messages: [{ key: "hello", role: "assistant", text: "This page uses no React. Send a message.", closed: true }],

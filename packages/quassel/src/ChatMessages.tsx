@@ -686,8 +686,9 @@ export function ChatMessages({
   if (trailingTurn) pushSummary(trailingTurn);
   closeGroup();
 
-  // The slot stays while running, so the signal coming and going never moves the transcript.
-  if (running && working !== false) {
+  // A streaming reply takes the place of the row, so neither its start nor the end of the run leaves a gap.
+  const writing = !showWaiting && active?.role === "assistant";
+  if (running && (working ?? !writing)) {
     pushBlock("working", "working", working ?? (
       <div className="qsl:relative qsl:flex qsl:min-h-[24px] qsl:items-center" data-chat={showWaiting ? "working" : "working-dot"} role={showWaiting ? "status" : undefined}>
         <ActivityIndicator scenes={activityScenes} />

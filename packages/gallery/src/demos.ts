@@ -13,7 +13,7 @@ export const DEMO_GROUPS = [
   { title: "Messages", demos: [
     {
       id: "activity", title: "Activity", kind: "Built in",
-      text: "Steps between two replies are grouped. Click a group for its steps, click a step for its input and result. The waiting state is a run without an active step.",
+      text: "Steps between two replies are grouped. A click on a group shows its steps, a click on a step its input and result. The waiting state is a run without an active step.",
       api: ["messages", "running", "detailMode"], guide: "transcript-modes-and-steps",
     },
     {
@@ -60,12 +60,12 @@ export const DEMO_GROUPS = [
     },
     {
       id: "pill-details", title: "Standalone pill", kind: "Built in",
-      text: "Pill composer with file previews outside the input. Attach a file to see one.",
+      text: "Pill composer with file previews outside the input. The preview appears after a file is attached.",
       api: ["detailsContainer"], guide: "pill-composer",
     },
     {
       id: "files", title: "Files without text", kind: "Built in",
-      text: "Input for apps with their own file picker. A chosen file can be sent without text.",
+      text: "Input for apps with a separate file picker. A selected file can be sent without text.",
       api: ["allowEmptySend", "attachments"], guide: "chatinputtoolbar",
     },
   ] },
@@ -76,8 +76,8 @@ export const DEMO_GROUPS = [
       api: ["describeTool", "renderTurnSummary", "renderTool"], guide: "tool-labels-and-icons",
     },
     {
-      id: "widgets", title: "Your own widgets", kind: "Extension point",
-      text: "Custom components above the input for questions from the agent. The date picker, the slider and the approval belong to this demo. Send a message to see the default card.",
+      id: "widgets", title: "Widgets", kind: "Extension point",
+      text: "Custom components above the input for questions from the agent. The date picker, the slider and the approval belong to this demo. Sending a message shows the default card.",
       api: ["renderAction", "describeAction", "onDismissAction"], guide: "actions",
     },
     {

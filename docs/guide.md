@@ -1,31 +1,26 @@
-# quassel - Build guide
+# quassel - Guide
 
-quassel supplies React components for a transcript, a message box and pending actions.
-Pages without React use the same chat through [`@schlenkr/quassel/embed`](#without-react).
-Your app owns the messages, the connection and the callbacks for sending, stopping and
-dismissing actions. You can pass a list of messages directly or use the event contract
-on the client and server.
+React components for a transcript, a composer and pending actions. Pages without React use
+[`@schlenkr/quassel/embed`](#without-react). The host owns the messages, the connection and
+the callbacks for sending, stopping and dismissing actions. Messages come from a `Message[]`
+or from the [event contract](#quasselevents---the-contract), on the client and on the server.
 
-## Before you start
+## Overview
 
-Before building the chat, clarify any open questions about input, data and appearance
-with the people who will use it.
-
-- A [transcript](#chatmessages) can stand alone. Add a [composer](#chatinputtoolbar) for
-  input and a [panel](#chatpanel) to put pending actions above it.
-- Decide how the app will [receive events](#connect-a-backend) and send requests.
-  The gallery uses a simulated connection.
-- Choose an input layout, file support and any extra buttons. Set a default level of
-  [detail for steps](#transcript-modes-and-steps). Add `DetailModeSwitch` to let readers change it.
-- Choose [labels](#texts), [theme variables](#theming), [dark mode](#dark-mode) and any
-  [custom components](#slots-custom-primitives). Use your own classes in `className`.
-  The library prefixes its utilities with `qsl:`.
-- Check [how to include the stylesheet](#css) with or without Tailwind.
-  The [gallery](#gallery-and-showcase) has runnable examples with sample data.
+| Topic | Section |
+|---|---|
+| Transcript | [`ChatMessages`](#chatmessages), [detail levels](#transcript-modes-and-steps) |
+| Input | [`ChatInputToolbar`](#chatinputtoolbar), [pill composer](#pill-composer) |
+| Pending actions | [`ChatPanel`](#chatpanel), [actions](#actions) |
+| Connection | [backend](#connect-a-backend) |
+| Appearance | [theme variables](#theming), [dark mode](#dark-mode), [stylesheet](#css) |
+| Labels | [texts](#texts) |
+| Custom components | [slots](#slots-custom-primitives) |
+| Examples | [gallery](#gallery-and-showcase) |
 
 ## Setup
 
-Use React and React DOM 18 or 19 for the UI. The `embed` entry brings its own React.
+Peer dependencies: React and React DOM 18 or 19. The `embed` entry contains React.
 
 ```sh
 npm install @schlenkr/quassel
@@ -44,10 +39,9 @@ build step, `chat.css` from `build/`); the gallery includes it through `workspac
 
 ### Connect a backend
 
-The example below expects a `subscribe` function that returns an unsubscribe function.
-Keep `subscribe` stable between renders. Your app can use server-sent events, a WebSocket
-or another transport. Have the server send back a `user` event for each accepted input.
-That way each input appears once. A `status` event updates the controls separately.
+`subscribe` returns an unsubscribe function and must be stable between renders. The transport
+is not fixed: server-sent events, WebSocket or other. The server returns a `user` event for each
+accepted input, so each input appears once. A `status` event sets `running`.
 
 ```tsx
 import { useEffect, useReducer, useState } from "react";
@@ -271,8 +265,8 @@ interface ChatBarEntry {
 }
 ```
 
-Its own scroll container: follows the end while you are within `jumpToEndThreshold` pixels
-of the bottom. Scrolling beyond that tolerance pauses following and immediately shows the
+Scroll container that follows the end while the scroll position is within `jumpToEndThreshold`
+pixels of the bottom. Scrolling beyond that tolerance pauses following and immediately shows the
 jump-to-end button. An upward wheel, key, or touch gesture pauses at once, also within the
 tolerance and while content keeps growing before its scroll event arrives. Scrolling back down
 within the tolerance resumes following and hides the button. Scrollbar and native scrolling
@@ -380,12 +374,12 @@ steering arrives. Source messages are never modified; `all` restores all interme
 Thinking and tool steps still follow `detailMode` independently. Removing intermediate replies
 makes adjacent steps join into the existing groups in `grouped` mode or rows in `chips`/`icons`
 mode. User inputs and the retained answer separate groups. The gallery starts with `grouped`
-to demonstrate this; `current` shows just the running step, and `off` hides steps. System messages
+to demonstrate this; `current` shows only the running step, and `off` hides steps. System messages
 and actions remain available. Hidden answers are not announced to screen readers.
 
-Set `transcriptMode` directly from host state; no button is required. Optionally place
+`transcriptMode` is host state. The switch is optional:
 `<TranscriptModeSwitch mode={transcriptMode} onChange={setTranscriptMode} />` in the input
-toolbar. The gallery's Input card starts in `latest` mode and lets you switch during streaming.
+toolbar. The Input card demo starts in `latest` mode.
 
 Detail levels: `current` = only the step running right now; `off` = answers only; `icons` =
 steps as icons; `chips` = icon plus short text with wrapping; `grouped` = consecutive steps
@@ -404,15 +398,14 @@ answer has a narrow caret.
 
 #### Activity scenes
 
-The status row below the last message holds a small animated dot for the whole run, so the
-transcript never moves when the signal changes place. The dot plays one short scene after
-another in random order, for example a cradle, a putt or a paper plane, and never rests. A scene
-comes back only after half of the others. The scenes use `--qsl-muted-foreground` and
+The status row below the last message is present for the whole run, so the layout does not
+shift. It contains an animated dot that plays the scenes in random order without a pause. A scene
+repeats after at least half of the others. The scenes use `--qsl-muted-foreground` and
 `--qsl-primary`. While neither a step nor text
 carries the signal, the row is a `status` that reads `texts.working` ("Working ...") to screen readers.
 
-`activityScenes` on `ChatMessages` chooses what the dot plays. Pass a selection of the built-in
-scenes, your own ones or both:
+`activityScenes` on `ChatMessages` sets the scenes: a selection of the built-in ones, custom
+scenes or both.
 
 ```tsx
 import { activityScenes, ChatMessages, type ActivityScene } from "@schlenkr/quassel";
@@ -430,8 +423,8 @@ const { cradle, basketball, ducks } = activityScenes;
 
 A scene draws one frame for a `progress` from 0 to 1 on an area of 60 by 24 pixels. The
 `ActivityPen` offers `dot`, `line`, `ring`, `bar`, `shape` and `erase`. `tint` runs from 0
-(`--qsl-muted-foreground`) to 1 (`--qsl-primary`). Start and end with the single dot
-`pen.dot(8, 12)`, so scenes flow into each other. `<ActivityIndicator scenes={...} />` shows the
+(`--qsl-muted-foreground`) to 1 (`--qsl-primary`). The first and the last frame
+are the single dot `pen.dot(8, 12)`, so that scenes join without a jump. `<ActivityIndicator scenes={...} />` shows the
 same dot outside the chat, for example in a list of runs.
 
 Reduced motion and forced colors keep the indicators static. Set `--qsl-wave-base`,
@@ -444,7 +437,7 @@ activity display inside their content.
 #### Tool labels and icons
 
 By default a tool step shows a wrench and the raw tool name (`ToolInfo.name`, in rows and
-`full` the compact call line). `describeTool(tool)` lets the host name its tools once for every
+`full` the compact call line). `describeTool(tool)` sets label and icon of a tool for every
 place that shows a step: chips and icons, the rows of `compact` and of an expanded `grouped`
 group, the running step on the group header, the `current` chip and the line in `full`, and the
 title and icon of the detail popover. The popover body keeps the raw call line, arguments and result.
@@ -612,7 +605,7 @@ Extension hooks, the host renders its domain:
 - `renderAttachment(attachment, message)` replaces the default thumbnail or file tile.
 - `renderMessageDecorations(message, "header" | "thread")` adds inline content to the header or to
   the reply summary, e.g. a state chip such as "approval pending".
-- `renderThreadSummary(message, thread)` replaces the whole reply summary.
+- `renderThreadSummary(message, thread)` replaces the reply summary.
 - `renderAvatar(author, message)` replaces the avatar, also in the reply summary.
 - `renderTool`, `renderAction` and `messageActions` work as before; in rows the message actions
   appear on hover at the top right.
@@ -691,15 +684,15 @@ errors or cancellation through the same region: one shared, hidden `role="status
 }
 ```
 
-The card starts with `rows` lines (default 3). Set `maxRows` to let it grow. The inline and
+The card starts with `rows` lines (default 3) and grows up to `maxRows`. The inline and
 pill layouts start with one line and default to a maximum of 1 and 6 lines respectively.
 The toolbar stays on one line.
 
-While `running`, a draft can still be sent through `onSend`. Route it to the active turn
-and return a `steered` event with the matching `inputId`. When there is nothing to send,
-`onStop` lets the user interrupt the run.
+While `running`, `onSend` still fires. The host routes the input to the active turn and returns
+a `steered` event with the matching `inputId`. The stop button (`onStop`) is shown while the
+input is empty.
 
-Attach up to 8 files totaling 20 MiB with the button, drag and drop or paste.
+Attachments: up to 8 files, 20 MiB in total, by button, drag and drop or paste.
 `texts.attachFilesHint` supplies the button's `aria-description` with the file limits.
 A failed `onSend` restores the draft or offers it for insertion. Below a width of 480px,
 actions with an icon collapse their label. `ToolbarAction.title` supplies the accessible
@@ -746,9 +739,9 @@ remove button. It also shows pending reads and errors. Controls passed through `
 The row starts at 64px with a 48px round action; the input text uses the host base.
 It starts with one text row and grows to `maxRows` (default 6), then scrolls inside the textarea.
 The 32px corners stay rounded as the row grows. By default, attachment previews, errors and
-failed-draft recovery controls sit above the pill. Pass a DOM element as `detailsContainer`
-to render those details there, or pass `null` to omit them and use `onErrorChange` for host
-feedback. In either case the composer contains just the pill and, when attachments are
+failed-draft recovery controls sit above the pill. A DOM element as `detailsContainer`
+receives those details; `null` omits them, and `onErrorChange` reports errors to the host.
+In both cases the composer contains only the pill and, when attachments are
 enabled, the hidden file picker. Suggestion and file-preparation announcements live inside the row.
 The other layouts keep their existing size, structure and behavior; voice props apply only to pill.
 
@@ -861,8 +854,8 @@ and transformed ancestors of the composer. Its colors are read from the button's
 
 ### Without React
 
-`@schlenkr/quassel/embed` shows the whole chat on any page. The host does not see React:
-it passes data and DOM nodes. Do not use this entry in a React app; it brings a second React.
+`@schlenkr/quassel/embed` contains the chat, React and the stylesheet. The host passes data and
+DOM nodes. The entry is not meant for React apps, because it loads a second React.
 
 ```ts
 import { mountChat } from "@schlenkr/quassel/embed";
@@ -878,7 +871,7 @@ const chat = mountChat(document.querySelector("#chat")!, {
 connection.subscribe((event) => chat.dispatch(event));
 ```
 
-The target needs a height. The chat fills it and scrolls inside. Without a bundler, import
+The target needs a height. The chat fills it and scrolls inside. Import without a bundler:
 `https://cdn.jsdelivr.net/npm/@schlenkr/quassel@0.21/embed/index.js`.
 
 `mountChat(target, options)` returns:
@@ -895,7 +888,7 @@ The options of `ChatPanel` and `ChatMessages` keep their names. The settings of
 `ChatInputToolbar` are in `composer`. Without `onSend` the chat has no input. `portalContainer`
 is an option too.
 
-**Own content.** Where a React component returns elements, the host returns a DOM node, text or
+**Custom content.** Where a React component returns elements, the host returns a DOM node, text or
 `undefined` for quassel's default. This applies to `renderAction`, `renderTool`, `renderCard`,
 `renderAttachment`, `renderAvatar`, the other `render...` options, `bar`, `toolbarLeft`,
 `toolbarRight`, `replaceInput`, `working`, `emptyState`, icons and the code block renderers.
@@ -913,15 +906,15 @@ mountChat(target, {
 ```
 
 A render function runs once per item and again when the item changes. The node stays the same
-in between, so a half-filled form keeps its state. Declare the render functions once: a new
-function in `update` builds the nodes again. A node can only be in one place. quassel copies
-icons, so listeners on icon nodes do not work.
+in between, so a half-filled form keeps its state. Render functions must be stable: a new
+function in `update` builds the nodes again. A node can only be in one place. Icons are
+copied, so listeners on icon nodes do not work.
 
-**Custom element.** `defineChatElement()` registers `<quassel-chat>`. Pass another name if you
-need one. The element has the properties `options`, `messages` and `running` and the methods
+**Custom element.** `defineChatElement()` registers `<quassel-chat>`; an argument sets
+another name. The element has the properties `options`, `messages` and `running` and the methods
 `update`, `dispatch` and `insert`. It sends `quassel-send` with `detail.text` and
 `detail.attachments`, and `quassel-stop`. An `onSend` or `onStop` in `options` replaces the event.
-Set a height in CSS.
+The element needs a height in CSS.
 
 **Styles.** The entry adds a `<style data-quassel-styles>` element at the start of `<head>`, once
 per page. Set `injectStyles: false` when the page loads `chat.css` itself, for example because of
@@ -954,8 +947,7 @@ from the `texts` of `ChatMessages`. Pass the same set to both.
 
 ### Variables
 
-quassel reads its look from variables. They apply from the element they are set on: on `:root`
-for the whole page or on a wrapper for one chat.
+Variables apply from the element they are set on: `:root` for the page, a wrapper for one chat.
 
 | Variable | Meaning | light / dark |
 |---|---|---|
@@ -1064,8 +1056,7 @@ variables with `portalContainer` (see slots); the base size is passed to them au
 }
 ```
 
-A host with its own design system simply binds its tokens: `--qsl-primary: var(--brand);`.
-Examples: `packages/gallery/src/themes.css`.
+Binding to the tokens of a design system: `--qsl-primary: var(--brand);`. Examples: `packages/gallery/src/themes.css`.
 
 ### Text size
 
@@ -1245,9 +1236,9 @@ against its own folder inside a chat that resolves against something else:
 
 ### Hosts with Tailwind
 
-A Tailwind host also simply includes `@schlenkr/quassel/chat.css`; thanks to the prefix nothing collides
-with its own utilities, and the layer names fit in with its own. For adjustments through
-`className` it uses its own classes and sets variables as an arbitrary property:
+A Tailwind host includes `@schlenkr/quassel/chat.css` as well. The prefix prevents collisions with
+the utilities of the host, and the layer names are the same. `className` takes host classes and
+variables as an arbitrary property:
 `className="[--qsl-input-card-radius:var(--radius-lg)]"`.
 
 Order, as soon as the host passes its own primitives as slots: include `@schlenkr/quassel/chat.css` AFTER
@@ -1280,12 +1271,12 @@ composer no longer draws a focus ring of its own; the border of the pill shows t
 
 The status row no longer displays `texts.working` as visible text. It shows an animated dot
 throughout the run. Screen readers still get the label when no visible step or streaming
-reply signals activity. Pass your own `working` node to keep a visible label, for example
+reply signals activity. A custom `working` node keeps a visible label, for example
 `working={<span>Working ...</span>}`.
 
-User messages take 80% of the row and have more inner padding. Pass
-`bubbleOptions={{ userBackgroundFullWidth: false }}` for boxes that fit the text and set
-`--qsl-bubble-padding-x: 10px` and `--qsl-bubble-padding-y: 3px` for the previous padding.
+User messages take 80% of the row and have more inner padding. Previous appearance:
+`bubbleOptions={{ userBackgroundFullWidth: false }}`, `--qsl-bubble-padding-x: 10px` and
+`--qsl-bubble-padding-y: 3px`.
 
 Messages addressed to the reader have a tint of `--qsl-primary` and no colored edge.
 `--qsl-highlight-edge` is gone.
@@ -1373,22 +1364,24 @@ pnpm test       # package tests (node:test, happy-dom, fake timers)
 pnpm build      # build stylesheet and gallery
 ```
 
-The gallery is also the public playground: https://schlenkr.github.io/quassel/. Every push to
-`main` publishes it (`.github/workflows/playground.yml`). Each demo has its own address, for
-example `#scenes`, `#pill` or `#themes`. The menu, the descriptions and the marks "Built in" and
+Public playground: https://schlenkr.github.io/quassel/, published on every push to `main`
+(`.github/workflows/playground.yml`). Each demo has an address, for example `#scenes`, `#pill`
+or `#themes`. The menu, the descriptions and the marks "Built in" and
 "Extension point" come from `packages/gallery/src/demos.ts`.
 
-In Activity, expand groups to inspect steps and errors, compare all three system tones and
-switch between a running step and the waiting state. Layout includes day dividers and controls
-for timestamp position, side, spacing and frequency. Markdown shows a report with narrow and
-wide tables. Views and limits turns single views, step details, copying, attachments and writing
-on and off. Activity scenes shows the code for the scenes you pick. Your own widgets shows a date picker, a slider and an approval of the host above the
-input, and resolved actions in the transcript. Without React shows `plain.html`, a page that uses
-`mountChat` and builds its date form from DOM nodes.
-Input bar shows one entry, several entries, overflow behind "+ N" and an entry that waits for
-the user.
-Other demos cover read-only chats, tool labels and summaries, input with a simulated agent,
-team chats, themes and slots.
+| Demo | Contents |
+|---|---|
+| Activity | step groups, errors, three system tones, waiting state |
+| Views and limits | switches for views, step details, copying, attachments and writing |
+| Activity scenes | built-in scenes, code for the selection |
+| Markdown | report with narrow and wide tables |
+| Layout | day dividers, timestamp position, side, spacing and frequency |
+| Widgets | date picker, slider and approval of the host, resolved actions in the transcript |
+| Input bar | one entry, several entries, overflow behind "+ N", an entry that waits for an answer |
+| Without React | `plain.html` with `mountChat` and a date form made of DOM nodes |
+
+Other demos: read-only transcript, tool labels and summaries, input with a simulated agent, team
+chat, themes, slots.
 
 Open `showcase.html?scene=release` on the gallery server for the first README image.
 The other scenes are `checks`, `composers`, `steering`, `styles`, `controls`, `widgets`,
@@ -1420,14 +1413,14 @@ pnpm release             # publishes to npm
 pnpm --dir packages/quassel pack --pack-destination ../../quassel-preview
 ```
 
-The version counts up by itself: the release takes the patch after the latest version on npm and
-writes it to `packages/quassel/package.json`; a minor or major step is set there by hand beforehand.
+The release takes the patch after the latest version on npm and writes it to
+`packages/quassel/package.json`. A minor or major step is set there by hand beforehand.
 In VS Code, `Tasks: Run Build Task` offers `quassel: release` (token from `npm_key`) and the dry run.
 The script (`scripts/publish.mjs`) checks the types, bundles `index` and `events` with esbuild
 (dependencies stay external), bundles `embed` with all dependencies and the stylesheet, generates the declarations with tsc, builds `chat.css` with the
 Tailwind CLI and writes its own `package.json` with the built paths. It copies the root
-README and rewrites image and link paths to point to `main`. Make sure the referenced
-files are on that branch before releasing. The script takes the token from
+README and rewrites image and link paths to point to `main`. The referenced files must be on
+that branch before a release. The script takes the token from
 `NPM_TOKEN`, otherwise the user's `.npmrc` applies.
 
 `pnpm pack` in `packages/quassel` runs the same type check, bundling, declaration and CSS build
@@ -1437,11 +1430,11 @@ a host before releasing. `publishConfig.linkDirectory=false` keeps the gallery l
 
 ## Recipes
 
-- **Transcript viewer**: `ChatMessages` with ready-made `Message[]`, no composer.
+- **Transcript viewer**: `ChatMessages` with a `Message[]`, no composer.
 - **Chat with a custom backend**: receive events via SSE or WebSocket, reduce them with
-  `useReducer(applyEvent, [])`, pass `status.running` on as `running`, wire `onSend` and
-  `onStop` to your own endpoints (model for the flow: `packages/gallery/src/fakeAgent.ts`).
+  `useReducer(applyEvent, [])`, pass `status.running` on as `running`, connect `onSend` and
+  `onStop` to the endpoints of the backend (example: `packages/gallery/src/fakeAgent.ts`).
 - **Server**: use `applyEvent` and `parseChatAttachments` from `@schlenkr/quassel/events` in the backend
   to keep the same transcript and to validate attachments.
-- **Custom look**: wrapper with `--qsl-*`, see `themes.css`; design system buttons through
+- **Custom theme**: wrapper with `--qsl-*`, see `themes.css`; design system buttons through
   `QuasselProvider`.

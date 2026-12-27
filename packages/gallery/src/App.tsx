@@ -214,7 +214,7 @@ function InputDemo() {
           codeBlockOptions={{ showCopyButton: true }}
           detailMode={detailMode}
           transcriptMode={transcriptMode}
-          emptyState={<div className="empty">Ask a question and feel free to interject while the agent is running.{suggestionCount > 0 && " Use Up and Down to browse suggestions and Tab to edit one."}</div>}
+          emptyState={<div className="empty">No messages.{suggestionCount > 0 && " Suggestions: Up and Down select, Tab edits."}</div>}
           messages={messages}
           running={running}
           showTimestamps={showTimestamps}
@@ -245,7 +245,7 @@ function ExternalFileDemo() {
   return (
     <Stage compact demo="files">
       <div className="composer-example">
-        <label className="file-picker">Your file picker<input type="file" onChange={(event) => {
+        <label className="file-picker">File<input type="file" onChange={(event) => {
           setFile(event.target.files?.[0]);
           event.target.value = "";
         }} /></label>

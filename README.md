@@ -2,15 +2,15 @@
 
 quassel is a customizable chat library for AI agents and team chats.
 
-- **Customizable:** [views](#agents-at-work), [buttons](#your-own-controls), [labels](docs/guide.md#texts), [layout](https://schlenkr.github.io/quassel/#layout)
-- **Themeable:** [70+ CSS variables](#your-own-style), light and dark
-- **Extensible:** [widgets](#your-own-widgets), [tool renderers, cards, code blocks](#your-own-controls), [animations](#animated-activity-indicator)
+- **Customizable:** [views](#steps-and-tool-calls), [buttons](#custom-rendering), [labels](docs/guide.md#texts), [layout](https://schlenkr.github.io/quassel/#layout)
+- **Themeable:** [70+ CSS variables](#theming), light and dark
+- **Extensible:** [widgets](#widgets), [tool renderers, cards, code blocks](#custom-rendering), [animations](#activity-indicator)
 - **Lockable:** [views, step details, copy, attachments](https://schlenkr.github.io/quassel/#views)
-- **Streaming:** [Markdown](#markdown-reports), [thinking, tool calls](#agents-at-work)
+- **Streaming:** [Markdown](#markdown), [thinking, tool calls](#steps-and-tool-calls)
 - **Backend-agnostic:** [typed events](docs/guide.md#connect-a-backend) over SSE or WebSocket
 - **React or custom element:** [plain HTML, Vue, Svelte, Angular](#without-react)
 
-**[Open the playground](https://schlenkr.github.io/quassel/)**
+**[Playground](https://schlenkr.github.io/quassel/)**
 
 <p align="center">
   <picture>
@@ -19,10 +19,11 @@ quassel is a customizable chat library for AI agents and team chats.
   </picture>
 </p>
 
-## Agents at work
+## Steps and tool calls
 
-Give each tool a [label and an icon](docs/guide.md#tool-labels-and-icons). Set [`detailMode`](docs/guide.md#transcript-modes-and-steps) to show one step, a group or every call.
-`renderTurnSummary` replaces the group with a [turn summary](docs/guide.md#turn-summaries).
+[`detailMode`](docs/guide.md#transcript-modes-and-steps) sets the view: `off`, `current`, `icons`, `chips`, `grouped`, `compact` or `full`.
+[`describeTool`](docs/guide.md#tool-labels-and-icons) sets label and icon per tool.
+[`renderTurnSummary`](docs/guide.md#turn-summaries) replaces the step group of a turn.
 
 <p align="center">
   <picture>
@@ -31,19 +32,20 @@ Give each tool a [label and an icon](docs/guide.md#tool-labels-and-icons). Set [
   </picture>
 </p>
 
-`modes` sets the views in the switch. Without the switch, the view is locked.
+`modes` limits the views in the switch. Without `DetailModeSwitch`, the view is locked.
+`stepsExpandable={false}` disables the step details.
 
 ```tsx
 <DetailModeSwitch mode={view} modes={["grouped", "full"]} onChange={setView} />
 <ChatMessages detailMode={view} messages={messages} stepsExpandable={false} />
 ```
 
-[Try it](https://schlenkr.github.io/quassel/#tools) | [Views and limits](https://schlenkr.github.io/quassel/#views) | [Step groups](https://schlenkr.github.io/quassel/#activity) | [Timestamps](https://schlenkr.github.io/quassel/#layout)
+Demos: [tool labels](https://schlenkr.github.io/quassel/#tools), [views and locking](https://schlenkr.github.io/quassel/#views), [step groups](https://schlenkr.github.io/quassel/#activity), [timestamps](https://schlenkr.github.io/quassel/#layout)
 
-## Animated activity indicator
+## Activity indicator
 
-While the agent works, the dot below the last message plays one scene at a time.
-Pick any of the 135 built-in scenes or [draw your own](docs/guide.md#activity-scenes).
+The indicator below the last message is visible while `running` is set. 135 scenes are built in.
+`activityScenes` takes a selection, [custom scenes](docs/guide.md#activity-scenes) or both.
 
 <p align="center">
   <picture>
@@ -60,12 +62,12 @@ const { ducks, train, basketball } = activityScenes;
 <ChatMessages messages={messages} running activityScenes={{ ducks, train, basketball }} />
 ```
 
-[Try it](https://schlenkr.github.io/quassel/#scenes)
+Demo: [activity scenes](https://schlenkr.github.io/quassel/#scenes)
 
 ## Pill composer
 
-With `layout="pill"`, one button switches between microphone, send and stop.
-Recording and transcription come from the host via `microphone`. `detailsContainer` moves file previews out of the pill.
+`layout="pill"` shows one button for microphone, send and stop. Recording and transcription
+come from the host via `microphone`. `detailsContainer` moves file previews out of the pill.
 
 <p align="center">
   <picture>
@@ -74,12 +76,12 @@ Recording and transcription come from the host via `microphone`. `detailsContain
   </picture>
 </p>
 
-[Try it](https://schlenkr.github.io/quassel/#pill) | [Standalone pill with file previews](https://schlenkr.github.io/quassel/#pill-details)
+Demos: [pill composer](https://schlenkr.github.io/quassel/#pill), [external file previews](https://schlenkr.github.io/quassel/#pill-details)
 
-## Steer or stop a run
+## Steering and stop
 
-Send another instruction while the agent works. With `onStop`, the empty input shows Stop.
-Use [`messageActions.retry`](docs/guide.md#message-actions-and-timestamps) to let readers retry a reply.
+`onSend` also fires during a run. `onStop` adds a stop button, shown while the input is empty.
+[`messageActions.retry`](docs/guide.md#message-actions-and-timestamps) adds a retry button to replies.
 
 <p align="center">
   <picture>
@@ -88,12 +90,12 @@ Use [`messageActions.retry`](docs/guide.md#message-actions-and-timestamps) to le
   </picture>
 </p>
 
-[Try it](https://schlenkr.github.io/quassel/#input) | [Send a file without text](https://schlenkr.github.io/quassel/#files)
+Demos: [input card](https://schlenkr.github.io/quassel/#input), [files without text](https://schlenkr.github.io/quassel/#files)
 
-## Your own style
+## Theming
 
-Over 70 [`--qsl-*` variables](docs/guide.md#theming) control colors, radii, fonts, sizes and spacing.
-Use plain CSS and data attributes for other changes. No Tailwind setup is needed.
+70+ [`--qsl-*` variables](docs/guide.md#theming) for colors, radii, fonts, sizes and spacing.
+`data-theme` sets light, dark or system. Tailwind is not required.
 
 <p align="center">
   <picture>
@@ -102,7 +104,7 @@ Use plain CSS and data attributes for other changes. No Tailwind setup is needed
   </picture>
 </p>
 
-For the third theme, put `className="terminal"` on the chat wrapper.
+The third theme in the picture:
 
 ```css
 .terminal {
@@ -117,13 +119,19 @@ For the third theme, put `className="terminal"` on the chat wrapper.
 }
 ```
 
-[Try it](https://schlenkr.github.io/quassel/#themes) | [Dark mode](docs/guide.md#dark-mode)
+Demo: [themes](https://schlenkr.github.io/quassel/#themes). Guide: [dark mode](docs/guide.md#dark-mode)
 
-## Your own controls
+## Custom rendering
 
-Put React components in replies and steps. Here the app renders a Markdown `progress` block
-as a meter. The `bar` prop on `ChatPanel` adds two [input bar entries](https://schlenkr.github.io/quassel/#bar).
-The pause button comes from `toolbarLeft` on `ChatInputToolbar`.
+| Prop | Replaces or adds |
+|---|---|
+| `renderTool` | a tool step |
+| `renderCard` | a card in a message |
+| `renderAttachment` | an attachment |
+| `codeBlockOptions.renderers` | code blocks of one language |
+| `bar` on `ChatPanel` | [entries above the input](https://schlenkr.github.io/quassel/#bar) |
+| `toolbarLeft`, `toolbarRight` on `ChatInputToolbar` | buttons in the input |
+| [`QuasselProvider`](docs/guide.md#slots-custom-primitives) | buttons, cards, popovers |
 
 <p align="center">
   <picture>
@@ -131,6 +139,8 @@ The pause button comes from `toolbarLeft` on `ChatInputToolbar`.
     <img src="docs/images/controls.webp" width="544" alt="The rollout is at 75%. The input bar shows regions and health checks. The toolbar has a Pause rollout button.">
   </picture>
 </p>
+
+The meter in the picture is a Markdown code block with the language `progress`:
 
 ```tsx
 <ChatMessages
@@ -143,17 +153,13 @@ The pause button comes from `toolbarLeft` on `ChatInputToolbar`.
 />
 ```
 
-Use `renderTool`, `renderCard` and `renderAttachment` for tools, team cards and files.
-[`QuasselProvider`](docs/guide.md#slots-custom-primitives) lets you replace buttons and popovers.
-The [Stop button](#steer-or-stop-a-run) is one example.
+Demos: [code blocks](https://schlenkr.github.io/quassel/#fences), [custom buttons](https://schlenkr.github.io/quassel/#slots)
 
-[Try it](https://schlenkr.github.io/quassel/#fences) | [Custom buttons](https://schlenkr.github.io/quassel/#slots)
+## Widgets
 
-## Your own widgets
-
-`renderAction` renders any React component above the input, for example a date picker, a slider
-or an approval. These three are examples.
-quassel does not contain them.
+[`renderAction`](docs/guide.md#actions) renders a component above the input for an `action` event. `owner`
+identifies the widget, `payload` holds its data. An `action-resolved` event writes the result to
+the transcript.
 
 <p align="center">
   <picture>
@@ -161,9 +167,6 @@ quassel does not contain them.
     <img src="docs/images/widgets.webp" width="544" alt="Three chats with a widget above the input: a date picker, a slider for the share of users and an approval with two buttons.">
   </picture>
 </p>
-
-Send an `action` event with an `owner` and your own data. [`renderAction`](docs/guide.md#actions) picks the component.
-An `action-resolved` event puts the result into the transcript.
 
 ```tsx
 <ChatMessages
@@ -176,12 +179,13 @@ An `action-resolved` event puts the result into the transcript.
 />
 ```
 
-[Try it](https://schlenkr.github.io/quassel/#widgets) | [Source of the examples](packages/gallery/src/widgets.tsx)
+The widgets in the picture are [part of the demo](packages/gallery/src/widgets.tsx), not of the package.
 
-## Team chats
+Demo: [widgets](https://schlenkr.github.io/quassel/#widgets)
 
-Use [`layout="multi-party"`](docs/guide.md#multi-party-chats) for authors, reactions, mentions and unread messages.
-The channel and its threads use the same message list.
+## Multi-party layout
+
+[`layout="multi-party"`](docs/guide.md#multi-party-chats) adds authors, threads, reactions, mentions and an unread divider.
 
 <p align="center">
   <picture>
@@ -190,12 +194,12 @@ The channel and its threads use the same message list.
   </picture>
 </p>
 
-[Try it](https://schlenkr.github.io/quassel/#team)
+Demo: [team chat](https://schlenkr.github.io/quassel/#team)
 
-## Markdown reports
+## Markdown
 
-Replies can stream in with headings, lists, tables and code blocks.
-Use `ChatMessages` on its own for a read-only transcript.
+Headings, lists, tables, quotes and code blocks, rendered while streaming.
+`ChatMessages` without a composer is a read-only transcript.
 
 <p align="center">
   <picture>
@@ -204,18 +208,17 @@ Use `ChatMessages` on its own for a read-only transcript.
   </picture>
 </p>
 
-[Try it](https://schlenkr.github.io/quassel/#markdown) | [Read-only transcript](https://schlenkr.github.io/quassel/#read)
+Demos: [Markdown](https://schlenkr.github.io/quassel/#markdown), [read-only transcript](https://schlenkr.github.io/quassel/#read)
 
-## Install and try it
+## Installation
 
-Use React 18 or 19. The package includes the stylesheet.
+Peer dependencies: React and React DOM 18 or 19.
 
 ```sh
 npm install @schlenkr/quassel
 ```
 
-This example keeps messages in local state. Press Enter to add a reply.
-The host provides the [backend connection](docs/guide.md#connect-a-backend).
+Example with local state, without a [backend](docs/guide.md#connect-a-backend):
 
 ```tsx
 import { useReducer } from "react";
@@ -254,8 +257,8 @@ export default LocalChat;
 
 ## Without React
 
-Your page does not need React or a build step. Import one file and mount the chat in any element.
-The file contains React and the styles. It is about 350 KB compressed.
+`@schlenkr/quassel/embed` is one file with React and the stylesheet, about 350 KB gzipped.
+No build step.
 
 <p align="center">
   <picture>
@@ -276,10 +279,10 @@ The file contains React and the styles. It is about 350 KB compressed.
 </script>
 ```
 
-Pass each event of your agent to `chat.dispatch`. Most options have the same names as in React.
-Your own widgets are plain DOM nodes or text.
+`chat.dispatch` takes the [events](docs/guide.md#quasselevents---the-contract) of the agent. Most options have the same names as in React.
+Widgets are DOM nodes or text.
 
-There is also a custom element for Vue, Svelte, Angular or server-rendered pages:
+Custom element for Vue, Svelte, Angular and server-rendered pages:
 
 ```html
 <quassel-chat style="height: 480px"></quassel-chat>
@@ -295,6 +298,8 @@ There is also a custom element for Vue, Svelte, Angular or server-rendered pages
 </script>
 ```
 
-[Try it](https://schlenkr.github.io/quassel/#plain) | [All options](docs/guide.md#without-react)
+Demo: [without React](https://schlenkr.github.io/quassel/#plain). Guide: [all options](docs/guide.md#without-react)
 
-[Playground](https://schlenkr.github.io/quassel/) | [Guide](docs/guide.md) | [Gallery source](packages/gallery) | [Upgrade notes](docs/guide.md#upgrading) | [MIT](LICENSE)
+## Links
+
+[Guide](docs/guide.md), [upgrade notes](docs/guide.md#upgrading), [gallery source](packages/gallery), [MIT license](LICENSE)

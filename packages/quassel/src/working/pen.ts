@@ -2,7 +2,9 @@ export type Point = readonly [x: number, y: number];
 export type Rgb = readonly [red: number, green: number, blue: number];
 
 export const WIDTH = 60;
-export const HEIGHT = 24;
+/** One line of text; scenes draw around y = 12. */
+export const HEIGHT = 18;
+export const TOP = 3;
 export const DOT_RADIUS = 2.7;
 
 interface DotOptions {

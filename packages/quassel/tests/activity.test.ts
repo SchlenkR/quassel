@@ -32,7 +32,7 @@ test("the default signal follows waiting, a step, streaming text and completion"
   render([], { texts: { working: "Preparing" } });
   assert.equal(status()?.textContent, "Preparing");
   assert.equal(status()?.getAttribute("role"), "status");
-  assert.ok(status()?.classList.contains("qsl:min-h-[24px]"));
+  assert.ok(status()?.classList.contains("qsl:min-h-[18px]"));
   assert.equal(waves().length, 0);
   assert.equal(carets().length, 0);
   render(tools);

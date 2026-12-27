@@ -19,7 +19,7 @@ export { MessageActions } from "./MessageActions";
 export { PendingActionCard } from "./PendingActionCard";
 export { StepPopover } from "./StepPopover";
 export { ActivityIndicator, type ActivityIndicatorProps } from "./working/ActivityIndicator";
-export { activityScenes } from "./working/scenes";
+export { activityScenes, defaultActivityScenes } from "./working/scenes";
 export type { ActivityScene } from "./working/kit";
 export type { Pen as ActivityPen, Point as ActivityPoint } from "./working/pen";
 export { WorkingScenes, type WorkingScenesProps } from "./WorkingScenes";

@@ -7,7 +7,7 @@ export interface WorkingScenesProps {
   compact?: boolean;
   /** Text for screen readers, default "Working ...". */
   label?: string;
-  /** The scenes to play; default: all built-in ones. */
+  /** The scenes to play; default: `defaultActivityScenes`. */
   scenes?: Record<string, ActivityScene>;
 }
 
@@ -16,7 +16,7 @@ export function WorkingScenes({ label = "Working ...", compact = false, scenes }
   return (
     <span
       aria-label={label}
-      className={cn("qsl:inline-flex qsl:items-center", compact ? "qsl:h-[1em] qsl:[&>canvas]:h-[1em] qsl:[&>canvas]:w-[2.5em]" : "qsl:h-[24px]")}
+      className={cn("qsl:inline-flex qsl:items-center", compact ? "qsl:h-[1em] qsl:[&>canvas]:h-[0.75em] qsl:[&>canvas]:w-[2.5em]" : "qsl:h-[18px]")}
       data-chat="working"
       role="status"
     >

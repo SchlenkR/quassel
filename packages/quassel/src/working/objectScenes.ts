@@ -1,63 +1,10 @@
-import { abs, between, cos, curve, fade, floor, linear, max, min, mix, PI, R, sin, turned, X, Y, type ActivityScene, type Pen, type Point } from "./kit";
+import { abs, between, cos, curve, max, mix, PI, sin, turned, linear, type ActivityScene, type Point } from "./kit";
+import { arc, beat, ground, range, SECONDS, sides, stage, stroke, wheel } from "./stage";
 
-type Stage = Pen & {
-  ball(x: number, y: number, radius?: number, scaleX?: number, scaleY?: number, tint?: number): void;
-};
-
-const scene = (seconds: number, paint: (stage: Stage, time: number) => void): ActivityScene => ({
-  seconds,
-  draw(pen, progress) {
-    const size = fade(progress, min(0.23, 0.34 / seconds), min(0.27, 0.43 / seconds));
-    if (size === 0) {
-      pen.dot(X, Y, R);
-      return;
-    }
-    const px = (x: number) => mix(X, x, size);
-    const py = (y: number) => mix(Y, y, size);
-    const point = ([x, y]: Point): Point => [px(x), py(y)];
-    paint({
-      ball(x, y, radius = R, scaleX = 1, scaleY = 1, tint = 1) {
-        pen.dot(px(x), py(y), mix(R, radius, size), tint * size, {
-          scaleX: mix(1, scaleX, size),
-          scaleY: mix(1, scaleY, size),
-        });
-      },
-      dot(x, y, radius = R, tint, options) {
-        pen.dot(px(x), py(y), radius * size, tint, options);
-      },
-      erase(x, y, radius) {
-        pen.erase(px(x), py(y), radius * size);
-      },
-      bar(x, y, width, height, tint) {
-        pen.bar(px(x), py(y), width * size, height * size, tint);
-      },
-      line(points, tint, options) {
-        const [x, y] = pen.line(points.map(point), tint, { ...options, width: (options?.width ?? 1.8) * size });
-        return [X + (x - X) / size, Y + (y - Y) / size];
-      },
-      ring(x, y, rx, ry, tint, options) {
-        pen.ring(px(x), py(y), rx * size, ry * size, tint, { ...options, width: (options?.width ?? 1.4) * size });
-      },
-      shape(points, tint, opacity) {
-        pen.shape(points.map(point), tint, opacity);
-      },
-    }, progress);
-  },
-});
-
-const stroke = (p: Pen, points: readonly Point[], width = 1.4, tint = 0, opacity = 1) =>
-  p.line(points, tint, { width, opacity });
-const arc = (v: number) => 4 * v * (1 - v);
-const beat = (t: number, start: number, end: number) => arc(linear(t, start, end));
-const range = (n: number, fn: (v: number) => Point): Point[] =>
-  Array.from({ length: n + 1 }, (_, i) => fn(i / n));
-const ground = (p: Pen, left: number, right: number, y = 17.5) =>
-  stroke(p, [[left, y], [right, y]], 1.1, 0, 0.6);
-const wheel = (p: Pen, x: number, y: number, r: number) => p.ring(x, y, r, r, 0, { width: 1.5 });
-const sides = [-1, 1];
+const scene = (paint: Parameters<typeof stage>[1]) => stage(SECONDS, paint);
 
 export const objectScenes: Record<string, ActivityScene> = {
-  skippingStone: scene(3, (p, t) => {
+  skippingStone: scene((p, t) => {
     const times = [0.09, 0.36, 0.55, 0.68, 0.77];
     const heights = [6.8, 4.7, 2.8, 1.3];
     const travel = linear(t, times[0], times[4]);
@@ -76,23 +23,8 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(x, 14.7 - lift - 3 * arc(back), 2.1, 1.35, 0.68);
   }),
 
-  rebound: scene(1.95, (p, t) => {
-    const approach = linear(t, 0.15, 0.39);
-    const tension = beat(t, 0.39, 0.56);
-    const recoil = linear(t, 0.56, 0.89);
-    const bend = 9 * tension - 2 * beat(t, 0.56, 0.68) + beat(t, 0.68, 0.8);
-    for (const k of [-1, 0, 1]) {
-      const x = 35 + k * 2.8;
-      stroke(p, curve([x, 6.2], [x + 2 * bend, 12], [x, 17.8]), 1.2);
-    }
-    for (const k of [-1, 1]) {
-      const x = 35 + bend * 0.75;
-      stroke(p, [[x - 3, 12 + k * 2.9], [x + 3, 12 + k * 2.9]], 1);
-    }
-    p.ball(8 + 21.6 * (approach - arc(recoil / 2)) + 9 * tension, 12, 2.3, 1 - 0.2 * tension, 1 + 0.2 * tension);
-  }),
 
-  rug: scene(3, (p, t) => {
+  rug: scene((p, t) => {
     const x = 8 + 39 * between(t, 0.08, 0.74) * (1 - between(t, 0.74, 1));
     const under = between(x, 11, 17) * (1 - between(x, 38, 44)) * (1 - between(t, 0.74, 0.79));
     const surface = (at: number) => 15 - 6.3 * under * Math.exp(-(((at - x) / 5) ** 2));
@@ -103,7 +35,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     for (const end of [13, 42]) stroke(p, [[end, surface(end)], [end + (end === 13 ? -2.5 : 2.5), 16.6]], 1.5);
   }),
 
-  croquet: scene(3, (p, t) => {
+  croquet: scene((p, t) => {
     const swing = 0.5 * beat(t, 0.08, 0.29) - 0.14 * beat(t, 0.29, 0.46);
     const travel = linear(t, 0.29, 0.86);
     const x = 13 + 39 * (1 - (1 - travel) ** 1.6);
@@ -116,7 +48,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     for (const arch of [25, 39]) stroke(p, [[arch, 9.5], [arch + 2, 10.7], [arch + 2, 17]], 1.5);
   }),
 
-  drawbridge: scene(3.25, (p, t) => {
+  drawbridge: scene((p, t) => {
     const open = between(t, 0.19, 0.38) - between(t, 0.58, 0.76);
     const boat = linear(t, 0.27, 0.71);
     for (const side of sides) {
@@ -131,7 +63,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(7 + 5 * between(t, 0.04, 0.27) + 32 * between(t, 0.73, 0.96), 11.4 - wait, 2.25);
   }),
 
-  kickflip: scene(3, (p, t) => {
+  kickflip: scene((p, t) => {
     const jump = linear(t, 0.26, 0.71);
     const x = 12 + 29 * between(t, 0.06, 0.86);
     const y = 13.9 - 4.35 * arc(jump);
@@ -147,7 +79,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     stroke(p, turned(deck, x, y, angle), 1.55 + 1.1 * (1 - abs(flip)));
   }),
 
-  parachute: scene(3, (p, t) => {
+  parachute: scene((p, t) => {
     const deploy = between(t, 0.1, 0.24);
     const deflate = between(t, 0.72, 0.92);
     const x = 12 + 9 * between(t, 0.14, 0.73) + 2.3 * sin(4 * PI * t);
@@ -162,19 +94,8 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(x, y, 1.95);
   }),
 
-  freestyle: scene(3, (p, t) => {
-    const phase = 3 * PI * linear(t, 0.05, 0.91);
-    const x = 15 + 26 * linear(t, 0.04, 0.89);
-    const lift = abs(sin(phase));
-    const reach = 2 * (phase / PI - floor(phase / PI)) - 1;
-    const y = 14.6;
-    stroke(p, [[x - 3, y], [x + 6 * reach - 5, y - 7 * lift], [x + 10 * reach, y - 4.1 * lift]], 2, 0, min(1, lift * 4));
-    p.ball(x + 2.5, 12.1 - 1.1 * lift, 2.4);
-    stroke(p, range(55, v => [3 + 50 * v, 15.8 + 1.1 * sin(10 * PI * v + phase)]), 1.45);
-    for (let i = 0; i < 2; i++) p.dot(x - 9 - i * 3, 13 - lift * (2 + i), 1.1 * lift);
-  }),
 
-  coaster: scene(3, (p, t) => {
+  coaster: scene((p, t) => {
     const height = (x: number) => 14.5 - 6.2 * Math.exp(-(((x - 19) / 7) ** 2)) - 3.3 * Math.exp(-(((x - 40) / 5.5) ** 2));
     for (const x of [10, 19, 28, 40, 50]) stroke(p, [[x, 18], [x, height(x) + 1.6]], 1.2, 0, 0.7);
     stroke(p, range(54, v => [4 + 51 * v, height(4 + 51 * v) + 1.6]), 1.45);
@@ -188,7 +109,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  pulley: scene(2.55, (p, t) => {
+  pulley: scene((p, t) => {
     const tug = between(t, 0.12, 0.34) + between(t, 0.41, 0.63) - 2 * between(t, 0.63, 0.88)
       - 0.22 * beat(t, 0.34, 0.41);
     const left = 11 + 2.7 * tug;
@@ -202,7 +123,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(7, left, 2.25);
   }),
 
-  wheelie: scene(3, (p, t) => {
+  wheelie: scene((p, t) => {
     const x = 6 + 28 * between(t, 0.02, 0.94);
     const tilt = -0.29 * beat(t, 0.24, 0.69);
     const bike = (points: Point[]) => turned(points, x, 14.8, tilt);
@@ -217,7 +138,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(...pedal, 1.6);
   }),
 
-  speedBump: scene(3, (p, t) => {
+  speedBump: scene((p, t) => {
     const x = 6 + 37 * between(t, 0.06, 0.92);
     const road = (at: number) => 15.8 - 3.1 * Math.exp(-(((at - 27) / 4) ** 2));
     stroke(p, range(54, v => [3 + 54 * v, road(3 + 54 * v) + 2.3]), 1.15, 0, 0.6);
@@ -229,7 +150,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(x, road(x), 2);
   }),
 
-  tipper: scene(3, (p, t) => {
+  tipper: scene((p, t) => {
     const x = 13 + 4 * (between(t, 0.6, 0.94) - between(t, 0.05, 0.27));
     const tilt = -0.44 * (between(t, 0.24, 0.49) - between(t, 0.65, 0.82));
     const roll = between(t, 0.33, 0.68);
@@ -243,7 +164,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(mix(cargo[0], 3.2, down), mix(cargo[1], 16.6, down * down) - settle, 2);
   }),
 
-  submarine: scene(3, (p, t) => {
+  submarine: scene((p, t) => {
     const x = 11 + 24 * between(t, 0.02, 0.93);
     const dive = between(t, 0.26, 0.72);
     const y = 11.6 + 3.8 * dive;
@@ -260,22 +181,8 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  helicopter: scene(3, (p, t) => {
-    const air = beat(t, 0.12, 0.81);
-    const x = 15 + 24 * between(t, 0.14, 0.84);
-    const y = 14.2 - 3.4 * air;
-    const tail = x - 11;
-    stroke(p, [[x, y], [tail, y - 2], [tail - 1.5, y - 4.4]], 1.7);
-    stroke(p, [[x, y - 5], [x, y + 4]], 1.3);
-    stroke(p, [[x - 4, y + 4], [x + 4.5, y + 4], [x + 6, y + 3.1]], 1.2);
-    p.bar(x + 1, y, 11, 5.9);
-    p.ball(x + 3.4, y - 0.3, 2);
-    const reach = 2.5 + 6.8 * abs(cos(37 * t));
-    stroke(p, [[x - reach, y - 5], [x + reach, y - 5]], 1.45, 1);
-    stroke(p, turned([[-2, 0], [2, 0]], tail, y - 2, t * 39), 1.3);
-  }),
 
-  forklift: scene(3, (p, t) => {
+  forklift: scene((p, t) => {
     const approach = between(t, 0.09, 0.42);
     const back = between(t, 0.58, 0.91);
     const lift = between(t, 0.41, 0.61) - between(t, 0.85, 0.98);
@@ -289,7 +196,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(35 - 13 * back, fork - 3.7, 3.05);
   }),
 
-  busStop: scene(3.2, (p, t) => {
+  busStop: scene((p, t) => {
     const depart = between(t, 0.62, 0.92);
     const x = 4 + 8 * between(t, 0.04, 0.33) + 18 * depart;
     const board = between(t, 0.34, 0.6);
@@ -303,24 +210,8 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(35 - 6 * board + 18 * depart, 15.3 - 5.2 * board - 2.4 * arc(board), 1.9);
   }),
 
-  rocket: scene(2.15, (p, t) => {
-    const launch = linear(t, 0.3, 0.83);
-    const x = 16 - 2.5 * beat(t, 0.1, 0.34) + 32 * launch ** 2;
-    const y = 12 - 1.3 * launch;
-    for (const side of sides) {
-      p.shape([[x - 1, y + side * 2], [x - 8, y + side * 5.2], [x - 8, y + side * 2]]);
-    }
-    const flame = (4 + 1.45 * sin(62 * t)) * between(t, 0.08, 0.18);
-    p.shape([[x - 8, y - 1.65], [x - 8 - flame, y], [x - 8, y + 1.65]], 1);
-    p.shape([[x - 7, y - 3], [x + 3, y - 3], [x + 9, y], [x + 3, y + 3], [x - 7, y + 3]]);
-    p.ball(x + 1.4, y, 1.85);
-    for (let i = 0; i < 4; i++) {
-      const v = linear(t, 0.37 + i * 0.09, 0.67 + i * 0.09);
-      p.dot(x - 11 - 13 * v, y + (i % 2 ? 2 : -2) * v, 1.25 * arc(v), 0, { opacity: 1 - v });
-    }
-  }),
 
-  suitcase: scene(3, (p, t) => {
+  suitcase: scene((p, t) => {
     const roll = between(t, 0.22, 0.78);
     const handle = between(t, 0.06, 0.23) - between(t, 0.77, 0.89);
     const angle = 0.48 * (between(t, 0.17, 0.31) - between(t, 0.68, 0.81));
@@ -335,7 +226,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(x, y, 1.7);
   }),
 
-  cableCar: scene(3, (p, t) => {
+  cableCar: scene((p, t) => {
     const x = 10 + 31 * between(t, 0.05, 0.83);
     const base = (at: number) => 6.1 + 1.55 * sin((at - 4) * PI / 44);
     const angle = 0.24 * sin(13 * t);
@@ -348,7 +239,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(...cabin([[0, 5.9]])[0], 1.8);
   }),
 
-  tapeMeasure: scene(2.25, (p, t) => {
+  tapeMeasure: scene((p, t) => {
     const pull = between(t, 0.14, 0.61) - between(t, 0.61, 0.79);
     const x = 17 + 27 * pull + 4 * beat(t, 0.79, 0.89);
     stroke(p, [[11, 15], [x, 15]], 2.1, 1);
@@ -362,7 +253,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(10, 11.6, 2.75);
   }),
 
-  hammer: scene(2.3, (p, t) => {
+  hammer: scene((p, t) => {
     const sink = between(t, 0.27, 0.31) + between(t, 0.49, 0.53) + between(t, 0.71, 0.75);
     const nail = 12.45 + 1.4 * sink;
     const raise = beat(t, 0.09, 0.27) + beat(t, 0.31, 0.49) + beat(t, 0.53, 0.71) + beat(t, 0.75, 0.97);
@@ -376,7 +267,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     stroke(p, turned([[0, -1.6], [0, 1.2]], 10, y, angle), 3.2);
   }),
 
-  ironing: scene(3, (p, t) => {
+  ironing: scene((p, t) => {
     const run = between(t, 0.11, 0.73);
     const x = 11 + 26 * run - 5 * between(t, 0.73, 0.91);
     const cloth: Point[] = [[4, 17.4]];
@@ -395,7 +286,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  paintRoller: scene(3, (p, t) => {
+  paintRoller: scene((p, t) => {
     const pass = between(t, 0.08, 0.53);
     const back = between(t, 0.52, 0.92);
     const x = 15 + 31 * (pass - back);
@@ -407,7 +298,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.bar(x, y, 4.2, 9.5, 1);
   }),
 
-  handSaw: scene(3, (p, t) => {
+  handSaw: scene((p, t) => {
     const cut = between(t, 0.11, 0.77);
     const x = 10 + 3.7 * sin(7 * PI * cut);
     const y = 9.3 + cut * 5;
@@ -421,7 +312,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.erase(x - 1, y - 0.95, 1.4);
   }),
 
-  clapperboard: scene(1.65, (p, t) => {
+  clapperboard: scene((p, t) => {
     const lift = between(t, 0.07, 0.45) - between(t, 0.45, 0.56) + 0.19 * beat(t, 0.56, 0.68);
     const y = 11.6 + 0.7 * beat(t, 0.56, 0.67);
     stroke(p, [[6, y], [6, y + 5.7], [22, y + 5.7], [22, y], [6, y]], 1.65);
@@ -435,18 +326,8 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  camera: scene(1.9, (p, t) => {
-    const click = beat(t, 0.48, 0.63);
-    const zoom = 0.7 * beat(t, 0.15, 0.53) + 0.46 * beat(t, 0.63, 0.8);
-    const y = 12.9 + click * 0.7;
-    stroke(p, [[5, y - 4.3], [9, y - 4.3], [10, y - 6.3], [15, y - 6.3], [16, y - 4.3], [21, y - 4.3], [21, y + 4.3], [5, y + 4.3], [5, y - 4.3]], 1.55);
-    p.bar(6.5, y - 5.6 + click, 3.2, 1.3);
-    p.ball(13, y, 2.65 + zoom - 1.7 * click);
-    p.dot(18.5, y - 2, 0.85);
-    for (const angle of [-0.67, 0, 0.67]) stroke(p, turned([[2, 0], [2 + 4 * click, 0]], 21.8, 10.1, angle), 1.3, 1, click);
-  }),
 
-  book: scene(2.65, (p, t) => {
+  book: scene((p, t) => {
     const x = 16;
     const turn = linear(t, 0.1, 0.88) * 2;
     const page = between(turn, 0, 1) + between(turn, 1, 2);
@@ -463,7 +344,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(x, 16.8, 1.45);
   }),
 
-  wastebasket: scene(2.85, (p, t) => {
+  wastebasket: scene((p, t) => {
     const toss = linear(t, 0.1, 0.43);
     const rebound = linear(t, 0.57, 0.89);
     const x = 30 - 22 * ((1 - toss) ** 1.9 + rebound ** 1.9);
@@ -478,7 +359,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.bar(lid + open * 0.55, 8.6 - open, 3.4, 1.85);
   }),
 
-  trombone: scene(2.45, (p, t) => {
+  trombone: scene((p, t) => {
     const slide = 11 * beat(t, 0.12, 0.47) + 6 * beat(t, 0.47, 0.67) + 13 * beat(t, 0.67, 0.92);
     const end = 22 + slide;
     stroke(p, [[5, 12.5], [end, 12.5], [end + 1.5, 14.4], [end, 16.3], [11, 16.3], [9, 14.4], [9, 10.7], [11, 8.8], [20, 8.8]], 1.35);
@@ -491,7 +372,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  pancake: scene(2.45, (p, t) => {
+  pancake: scene((p, t) => {
     const flip = linear(t, 0.23, 0.68);
     const jerk = beat(t, 0.12, 0.3) - 0.55 * beat(t, 0.66, 0.84);
     const x = 20 + 4 * sin(flip * PI) + 1.8 * jerk;
@@ -504,52 +385,10 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(foodX, foodY, 1.25, 4.4 - 3.65 * abs(sin(flip * PI)), 1.03);
   }),
 
-  toast: scene(2, (p, t) => {
-    const clink = between(t, 0.1, 0.46) - between(t, 0.46, 0.8);
-    for (const side of sides) {
-      const angle = -side * 0.29 * clink;
-      const x = 18 + side * (11 - 5.05 * clink);
-      const glass = (points: Point[]) => turned(points, x, 16.9, angle);
-      stroke(p, glass([[-2.8, -9.8], [-2.4, -5.9], [0, -4], [2.4, -5.9], [2.8, -9.8], [-2.8, -9.8]]), 1.25);
-      stroke(p, glass([[0, -4], [0, 0]]), 1.25);
-      stroke(p, glass([[-2.2, 0], [2.2, 0]]), 1.45);
-      const fill = glass([[0, -6.75]])[0];
-      if (side === -1) p.ball(...fill, 1.8, 1.3, 1);
-      else p.dot(...fill, 1.8, 1, { scaleX: 1.3 });
-    }
-  }),
 
-  cookie: scene(2.2, (p, t) => {
-    const nibbles = [[0.14, 17.8, 8.5], [0.38, 16, 13.4], [0.62, 12.2, 17.1]];
-    const wobble = nibbles.reduce((sum, [at]) => sum + beat(t, at, at + 0.12), 0);
-    const x = 12 - 1.25 * wobble;
-    p.ball(x, 12, 6);
-    for (const [dx, dy] of [[-2.7, -2.1], [1.5, -3.2], [-2, 2.2], [1.8, 0.6]]) p.erase(x + dx, 12 + dy, 0.86);
-    for (const [at, bx, by] of nibbles) {
-      const bite = between(t, at, at + 0.065);
-      if (bite > 0) p.erase(bx - 1.25 * wobble, by, 3.5 * bite);
-      const v = linear(t, at, at + 0.31);
-      p.dot(bx + 7 * v, mix(by, 18, v * v) - 1.8 * arc(v), 0.9 * arc(v), 1);
-      p.dot(bx + 4.8 * v, mix(by, 17.5, v), 0.75 * arc(v));
-    }
-  }),
 
-  burger: scene(3, (p, t) => {
-    const stack = (at: number, target: number) => mix(6.6, target, linear(t, at, at + 0.13) ** 2) - 0.85 * beat(t, at + 0.13, at + 0.2);
-    const squish = 0.95 * beat(t, 0.69, 0.84);
-    const x = 14;
-    p.bar(x, 17, 15, 2.9);
-    const patty = between(t, 0.1, 0.18);
-    p.ball(x, stack(0.11, 13.7) + squish, 1.5, 1 + 4.8 * patty, 1);
-    const cheese = between(t, 0.3, 0.41);
-    const y = stack(0.34, 11.6) + squish;
-    p.shape([[6, y - 0.9], [22, y - 0.9], [22, y + 0.5], [18, y + 0.5], [15.5, y + 2.9], [12, y + 0.5], [6, y + 0.5]], 0, cheese);
-    const bun = between(t, 0.5, 0.68);
-    const base = 10.1 + squish - 0.8 * beat(t, 0.55, 0.69);
-    p.shape(curve([x - 7.7, base], [x, base - 8.5 * bun], [x + 7.7, base]), 1, bun);
-  }),
 
-  chopsticks: scene(3, (p, t) => {
+  chopsticks: scene((p, t) => {
     const grip = between(t, 0.13, 0.39);
     const lift = between(t, 0.38, 0.83);
     const x = 14 + 8.5 * lift;
@@ -563,25 +402,8 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  chopping: scene(3, (p, t) => {
-    const progress = 4 * linear(t, 0.1, 0.85);
-    const down = sin(progress * PI) ** 2;
-    const edge = 9.35 + 5.2 * down;
-    ground(p, 3, 45, 18);
-    for (let i = 0; i < 4; i++) {
-      const feed = between(progress % 1, 0.58, 0.98);
-      const slice = linear(progress, i + 0.5, i + 1.08);
-      const x = 22 - i * 4 + 4 * min(i, floor(progress) + feed) + (18 - i * 4.75) * slice;
-      const y = 15.5 - 4.5 * arc(slice);
-      p.shape([[x - 2, y - 2.1], [x + 2, y - 2.1], [x + 2, y + 2.1], [x - 2, y + 2.1]], 1);
-    }
-    const knife = 20 + 1.4 * (1 - down);
-    p.shape([[knife - 1, edge], [knife + 5, edge], [knife + 8.5, edge - 4], [knife - 1, edge - 4]]);
-    stroke(p, [[knife + 7, edge - 2.9], [knife + 13.5, edge - 2.9]], 2);
-    p.ball(knife + 13.5, edge - 2.9, 1.25);
-  }),
 
-  vacuum: scene(3, (p, t) => {
+  vacuum: scene((p, t) => {
     const sweep = between(t, 0.1, 0.81);
     const x = 26 + 20 * sweep - 6 * between(t, 0.8, 0.97);
     const base = 8 + 14 * sweep;
@@ -599,7 +421,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  scales: scene(2.8, (p, t) => {
+  scales: scene((p, t) => {
     const swing = 0.135 * cos(4.5 * PI * t);
     const fulcrum = 20;
     stroke(p, [[fulcrum, 6.6], [fulcrum, 17.6]], 1.55);
@@ -614,7 +436,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  hammock: scene(3, (p, t) => {
+  hammock: scene((p, t) => {
     const drop = linear(t, 0.13, 0.32);
     const swing = sin(4 * PI * t) * (1 - 0.45 * t);
     const dip = 3.2 * drop ** 2 + 1.6 * beat(t, 0.32, 0.45);
@@ -629,7 +451,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(x, mix(8.3, y - 2.8, drop ** 2), 2.4);
   }),
 
-  wateringCan: scene(2.5, (p, t) => {
+  wateringCan: scene((p, t) => {
     const pour = between(t, 0.1, 0.34) - between(t, 0.65, 0.88);
     const can = (points: Point[]) => turned(points, 13, 12.85 - 0.75 * pour, 0.52 * pour);
     const mouth = can([[14, -4]])[0];
@@ -647,57 +469,10 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  snail: scene(3, (p, t) => {
-    const crawl = between(t, 0.02, 0.91);
-    const x = 9 + crawl * 12;
-    const head = x + 7.6 + 0.9 * sin(t * PI * 6);
-    const reach = 1.4 * beat(t, 0.55, 0.78);
-    stroke(p, [[4, 17.6], [x, 17.6]], 1.15, 0, 0.6);
-    stroke(p, [[x - 5, 16.3], [head - 2, 16.3], [head, 14 - reach]], 3);
-    for (const side of sides) {
-      const tip: Point = [head + 1 + side * 2.1, 10.1 - reach - 0.6 * side * cos(t * 15)];
-      stroke(p, [[head, 14 - reach], tip], 1.05);
-      p.dot(...tip, 1.15);
-    }
-    p.ball(x, 12.1, 4.65);
-    p.erase(x, 12.1, 2.8);
-    p.dot(x - 0.5, 12.1, 1.45, 1);
-  }),
 
-  inchworm: scene(3, (p, t) => {
-    const stride = 3 * linear(t, 0.08, 0.87);
-    const phase = stride % 1;
-    const tail = 5 + 7 * (floor(stride) + between(phase, 0, 0.5));
-    const head = 21 + 7 * (floor(stride) + between(phase, 0.5, 1));
-    const arch = 1 - (head - tail - 9) / 7;
-    const back = range(18, v => [mix(tail, head, v), 15 - (0.6 + arch * 6.8) * sin(v * PI) ** 2]);
-    stroke(p, back, 3.3);
-    stroke(p, [[head, 14], [head + 2.3, 10.5]], 1.15);
-    p.ball(head, 13.8, 2.4);
-    ground(p, 3, 45);
-  }),
 
-  crab: scene(2.4, (p, t) => {
-    const x = 14 + 14 * beat(t, 0.09, 0.88);
-    const y = 13.3 + 0.45 * cos(39 * t);
-    for (const side of sides) {
-      const snap = beat(t, 0.27, 0.42) + beat(t, 0.5, 0.65);
-      const hand = x + side * 9;
-      const h = 10.4 - 1.1 * snap;
-      stroke(p, [[x, y], [hand, 13.6], [hand, h]], 1.35);
-      for (const finger of sides) {
-        stroke(p, [[hand, h], [hand + finger * 2, h - 1.3], [hand + finger * (2.1 - 1.7 * snap), h - 3.1]], 1.85);
-      }
-      for (let i = 0; i < 2; i++) {
-        const knee = x + side * (3.4 + i * 3);
-        const step = sin(33 * t + PI * i) * side;
-        stroke(p, [[x + 2 * side, y], [knee, 14.5], [knee + side + step, 17.5 - max(0, step)]], 1.4);
-      }
-    }
-    p.ball(x, y, 3.35, 1.48, 0.96);
-  }),
 
-  woodpecker: scene(2.25, (p, t) => {
+  woodpecker: scene((p, t) => {
     stroke(p, [[22, 6.4], [22, 17.6]], 2.5);
     const hits = linear(t, 0.13, 0.82) * 4;
     const peck = sin(PI * hits) ** 4;
@@ -711,7 +486,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.dot(20 - 3.8 * chip, 10.6 + 6 * chip, 0.8 * arc(chip));
   }),
 
-  spider: scene(2.25, (p, t) => {
+  spider: scene((p, t) => {
     const fall = between(t, 0.04, 0.45) - between(t, 0.65, 0.91);
     const x = 13 + 3.2 * sin(3 * PI * t) * fall;
     const y = 9.9 + 4.1 * fall;
@@ -727,7 +502,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(x, y, 3.15);
   }),
 
-  windsock: scene(2.4, (p, t) => {
+  windsock: scene((p, t) => {
     const wind = 0.75 * beat(t, 0.11, 0.59) + 0.94 * beat(t, 0.57, 0.93);
     const edge = (v: number, side: number): Point => [
       9 + (10 + 12 * wind) * v - 4.5 * (1 - wind) * v ** 2,
@@ -743,7 +518,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(6, 9.6, 1.7);
   }),
 
-  butterfly: scene(3, (p, t) => {
+  butterfly: scene((p, t) => {
     const x = 11 + 19 * between(t, 0.09, 0.88);
     const y = 12.1 + 1.1 * sin(4 * PI * t);
     const wings = 0.15 + 0.85 * abs(cos(13 * t));
@@ -756,21 +531,8 @@ export const objectScenes: Record<string, ActivityScene> = {
     p.ball(x, y, 1.12, 1, 3.4, 0);
   }),
 
-  rainCloud: scene(3, (p, t) => {
-    const x = 11 + 14 * between(t, 0.07, 0.93);
-    const y = 10 + 0.4 * cos(11 * t);
-    for (let i = 0; i < 12; i++) {
-      const v = linear(t, 0.1 + 0.047 * i, 0.33 + 0.047 * i);
-      const dx = x - 5 + (i * 3 % 4) * 3.6 - 4 * v;
-      const dy = 11 + 5.2 * v;
-      stroke(p, [[dx, dy], [dx - 1.4, dy + 1.8]], 1.5, 1, arc(v));
-    }
-    p.bar(x, y + 0.6, 18.5, 5.4);
-    p.dot(x - 4, y - 0.3, 3.25);
-    p.ball(x + 1.3, y - 1.2, 3.25, 1.26, 1, 0);
-  }),
 
-  volcano: scene(2.5, (p, t) => {
+  volcano: scene((p, t) => {
     const pressure = beat(t, 0.1, 0.43);
     const x = 17 + pressure * 0.65 * sin(89 * t);
     const y = 11.6 - pressure;
@@ -785,7 +547,7 @@ export const objectScenes: Record<string, ActivityScene> = {
     }
   }),
 
-  kite: scene(3, (p, t) => {
+  kite: scene((p, t) => {
     const drift = sin(3 * PI * t);
     const x = 24 + 6 * drift;
     const y = 10.6 + 0.42 * cos(4 * PI * t);

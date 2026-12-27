@@ -1,8 +1,8 @@
 import { useEffect, useRef, useSyncExternalStore } from "react";
 import { createDirector } from "./director";
 import type { ActivityScene } from "./kit";
-import { createPen, HEIGHT, WIDTH, type Rgb } from "./pen";
-import { activityScenes } from "./scenes";
+import { createPen, HEIGHT, TOP, WIDTH, type Rgb } from "./pen";
+import { defaultActivityScenes } from "./scenes";
 
 const STILL_QUERY = "(prefers-reduced-motion: reduce), (forced-colors: active)";
 const COLOR_CHECK_SECONDS = 1;
@@ -51,8 +51,8 @@ function animate(canvas: HTMLCanvasElement, getScenes: () => Record<string, Acti
       canvas.width = Math.round(WIDTH * scale);
       canvas.height = Math.round(HEIGHT * scale);
     }
-    context.setTransform(scale, 0, 0, scale, 0, 0);
-    context.clearRect(0, 0, WIDTH, HEIGHT);
+    context.setTransform(scale, 0, 0, scale, 0, -TOP * scale);
+    context.clearRect(0, TOP, WIDTH, HEIGHT);
     canvas.dataset.scene = director.draw(pen, time);
     request = requestAnimationFrame(frame);
   };
@@ -68,12 +68,12 @@ function animate(canvas: HTMLCanvasElement, getScenes: () => Record<string, Acti
 }
 
 export interface ActivityIndicatorProps {
-  /** The scenes to play; default: all built-in ones. */
+  /** The scenes to play; default: `defaultActivityScenes`. */
   scenes?: Record<string, ActivityScene>;
 }
 
-/** The animated dot of a running chat, 60 by 24 pixels. Decorative: the host adds the text for screen readers. */
-export function ActivityIndicator({ scenes = activityScenes }: ActivityIndicatorProps) {
+/** The animated dot of a running chat, 60 by 18 pixels. Decorative: the host adds the text for screen readers. */
+export function ActivityIndicator({ scenes = defaultActivityScenes }: ActivityIndicatorProps) {
   const latest = useRef(scenes);
   latest.current = scenes;
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -81,5 +81,5 @@ export function ActivityIndicator({ scenes = activityScenes }: ActivityIndicator
   const still = reduced || Object.keys(scenes).length === 0;
   useEffect(() => still || !canvas.current ? undefined : animate(canvas.current, () => latest.current), [still]);
   if (still) return <span aria-hidden className="qsl:ml-[3px] qsl:size-[6px] qsl:rounded-full qsl:bg-muted-foreground qsl:forced-colors:bg-[CanvasText]" />;
-  return <canvas aria-hidden className="qsl:-ml-[2px] qsl:block qsl:h-[24px] qsl:w-[60px] qsl:text-muted-foreground qsl:caret-primary" ref={canvas} />;
+  return <canvas aria-hidden className="qsl:-ml-[2px] qsl:block qsl:h-[18px] qsl:w-[60px] qsl:text-muted-foreground qsl:caret-primary" ref={canvas} />;
 }

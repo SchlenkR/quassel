@@ -14,7 +14,7 @@ import type { ChatTurn } from "./types";
 export { applyEvent } from "./events";
 export type { ChatEvent, Message } from "./events";
 export { defaultTexts, englishTexts, germanTexts, type ChatTexts } from "./texts";
-export { activityScenes } from "./working/scenes";
+export { activityScenes, defaultActivityScenes } from "./working/scenes";
 export type { ActivityScene } from "./working/kit";
 export type { Pen as ActivityPen, Point as ActivityPoint } from "./working/pen";
 

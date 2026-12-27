@@ -192,7 +192,7 @@ export function ChatMessages({
   transcriptMode?: TranscriptMode;
   running?: boolean;
   working?: ReactNode;
-  /** Scenes the activity indicator plays, at least one; default: all built-in ones. */
+  /** Scenes the activity indicator plays, at least one; default: `defaultActivityScenes`. */
   activityScenes?: Record<string, ActivityScene>;
   /** false = thinking and tool steps cannot be expanded (no popover). */
   stepsExpandable?: boolean;
@@ -690,7 +690,7 @@ export function ChatMessages({
   const writing = !showWaiting && active?.role === "assistant";
   if (running && (working ?? !writing)) {
     pushBlock("working", "working", working ?? (
-      <div className="qsl:relative qsl:flex qsl:min-h-[24px] qsl:items-center" data-chat={showWaiting ? "working" : "working-dot"} role={showWaiting ? "status" : undefined}>
+      <div className="qsl:relative qsl:flex qsl:min-h-[18px] qsl:items-center" data-chat={showWaiting ? "working" : "working-dot"} role={showWaiting ? "status" : undefined}>
         <ActivityIndicator scenes={activityScenes} />
         {showWaiting && <span className="qsl:sr-only">{allTexts.working}</span>}
       </div>

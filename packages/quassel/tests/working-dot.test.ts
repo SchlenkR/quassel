@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createDirector } from "../src/working/director";
 import { createPen, DOT_RADIUS, WIDTH, type Pen } from "../src/working/pen";
-import { activityScenes as scenes } from "../src/working/scenes";
+import { activityScenes as scenes, defaultActivityScenes } from "../src/working/scenes";
 
 const TOLERANCE = 0.5;
 const TOP = 5;
@@ -56,11 +56,18 @@ function assertInside(name: string, position: number, draw: (pen: Pen) => void) 
 
 test("every scene grows out of the single dot, stays within its height and returns to it", () => {
   for (const [name, { draw, seconds }] of Object.entries(scenes)) {
-    assert.ok(seconds > 2.7 && seconds < 4.8, `${name}: ${seconds}`);
+    assert.ok(seconds >= 5 && seconds <= 7, `${name}: ${seconds}`);
     assertSingle(`${name} start`, (target) => draw(target, 0));
     assertSingle(`${name} end`, (target) => draw(target, 1));
     for (let step = 0; step <= 400; step++) assertInside(name, step / 400, (target) => draw(target, step / 400));
   }
+});
+
+test("the default is a selection, the other scenes stay available", () => {
+  const names = Object.keys(defaultActivityScenes);
+  assert.equal(names.length, 67);
+  assert.ok(Object.keys(scenes).length > names.length);
+  names.forEach((name) => assert.equal(scenes[name], defaultActivityScenes[name]));
 });
 
 test("the director plays without a pause and repeats a scene only after half of the others", () => {
@@ -73,7 +80,7 @@ test("the director plays without a pause and repeats a scene only after half of 
     const name = director.draw(pen, time);
     if (played.at(-1) !== name) played = [...played, name];
   }
-  assert.ok(played.length > 200);
+  assert.ok(played.length > 150);
   played.forEach((name, position) => assert.ok(!played.slice(Math.max(0, position - Math.floor(names.length / 2)), position).includes(name), name));
 });
 

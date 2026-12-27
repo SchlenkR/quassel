@@ -3,15 +3,14 @@
 quassel is a chat library for streaming agent replies and team conversations.
 Use it in React or [on any web page](#without-react).
 
-- **See what the agent does.** Thinking, tool calls and results stream in as they happen. [Seven views](#agents-at-work) range from hidden to every detail.
-- **Decide what people can change.** Offer all views, a few, or fix one. Opening steps, copying, attaching files and writing [can each be turned off](https://schlenkr.github.io/quassel/#views).
-- **Add your own components.** Show [a date picker, a form or an approval](#your-own-widgets) above the input. Replace [tool steps, cards and buttons](#your-own-controls).
-- **Match your app.** Over 70 [CSS variables](#your-own-style) set colors, fonts, corners and spacing, in light and dark.
-- **Step in at any time.** People can [send another message or stop the run](#steer-or-stop-a-run) while the agent works.
-- **Connect any backend.** Your app passes in [plain events](docs/guide.md#connect-a-backend). They can come over server-sent events, a WebSocket or anything else.
-- **Skip the spinner.** While the agent works, one of [135 small scenes](#animated-activity-indicator) plays, or one you draw yourself.
+- Thinking and tool calls in [seven views](#agents-at-work)
+- You decide [what people can change](https://schlenkr.github.io/quassel/#views)
+- [Your own components](#your-own-widgets) in the chat
+- [Your own look](#your-own-style) with CSS variables
+- Works with [any backend](docs/guide.md#connect-a-backend)
+- [135 small animations](#animated-activity-indicator) instead of a spinner
 
-**[Open the playground](https://schlenkr.github.io/quassel/)** to try all of it.
+**[Open the playground](https://schlenkr.github.io/quassel/)**
 
 <p align="center">
   <picture>
@@ -19,9 +18,6 @@ Use it in React or [on any web page](#without-react).
     <img src="docs/images/release.webp" width="544" alt="The agent checks issues and tests. A chart shows median search time falling from 240 to 120 ms. The next message has a template attached.">
   </picture>
 </p>
-
-Also built in: [streaming Markdown](#markdown-reports), [a pill composer with voice and files](#pill-composer), [team threads and mentions](#team-chats),
-[English and German labels](docs/guide.md#texts) and [screen reader announcements](docs/guide.md#screen-readers).
 
 ## Agents at work
 

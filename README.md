@@ -17,7 +17,7 @@ quassel is a customizable chat library for AI agents and team chats.
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/tour-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/tour-still.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/tour-dark.webp">
-    <img src="docs/images/tour.webp" width="840" alt="A chat with notes at the side: voice input in the pill composer, activity scenes, views for steps, tool labels, attachments, input during a run, streaming Markdown, a custom code block, a widget, custom controls and buttons, the input bar, themes and the team chat.">
+    <img src="docs/images/tour.webp" width="720" alt="A chat with notes below it: voice input in the pill composer, activity scenes, views for steps, tool labels, attachments, input during a run, streaming Markdown, a custom code block, a widget, custom controls and buttons, the input bar, themes and the team chat.">
   </picture>
 </p>
 

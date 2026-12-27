@@ -1397,7 +1397,7 @@ or `#themes`. The menu, the descriptions and the marks "Built in" and
 Other demos: read-only transcript, tool labels and summaries, input with a simulated agent, team
 chat, themes, slots.
 
-`showcase.html?scene=tour` on the gallery server plays the first README image, one run of 54 seconds
+`showcase.html?scene=tour` on the gallery server plays the first README image, one run of 74 seconds
 (`packages/gallery/src/Tour.tsx`). The other scenes are `release`, `checks`, `activity`,
 `composers`, `steering`, `styles`, `controls`, `widgets`, `channel`, `report` and `local`. Append `&theme=dark` for the dark version.
 The examples use a base size of 18px, or 15px in the step comparison.

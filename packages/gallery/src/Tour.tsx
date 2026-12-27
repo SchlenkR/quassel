@@ -110,7 +110,7 @@ export function Tour() {
   const [bar, setBar] = useState(false);
   const [team, setTeam] = useState(false);
   const [notes, setNotes] = useState<Annotation[]>([]);
-  const [pointer, setPointer] = useState({ x: 640, y: 470, pressed: false });
+  const [pointer, setPointer] = useState({ x: 470, y: 380, pressed: false });
 
   useEffect(() => {
     const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -133,7 +133,7 @@ export function Tour() {
       if (target && origin) setPointer({ x: target.x - origin.x + target.width / 2, y: target.y - origin.y + target.height / 2, pressed: false });
       await wait(0.7);
     };
-    const park = () => setPointer({ x: 786, y: 556, pressed: false });
+    const park = () => setPointer({ x: 566, y: 652, pressed: false });
     const click = async (selector?: string) => {
       setPointer((current) => ({ ...current, pressed: true }));
       await wait(0.12);
@@ -160,8 +160,8 @@ export function Tour() {
       await point(button, true);
       await click();
       setVoice("recording");
-      note({ target: button, title: "Voice input", code: "microphone", ring: true });
-      for (let tick = 0; tick < 26; tick += 1) {
+      note({ target: button, title: "Voice input", code: "microphone", ring: true, above: true });
+      for (let tick = 0; tick < 30; tick += 1) {
         setLevel(0.15 + Math.abs(Math.sin(tick * 0.55) * Math.cos(tick * 0.21)) * 0.85);
         await wait(0.1);
       }
@@ -171,99 +171,105 @@ export function Tour() {
       setVoice("idle");
       await wait(0.05);
       input.current?.insert(QUESTION);
-      note({ target: "[data-chat=composer]", title: "Pill composer", code: "layout=\"pill\"" });
-      await wait(1.8);
+      note({ target: "[data-chat=composer]", title: "Pill composer", code: "layout=\"pill\"", above: true });
+      await wait(2.2);
       note();
       await click(SEND);
       park();
     };
 
     const play = async () => {
-      await wait(0.5);
+      await wait(1);
       await speak();
       setRunning(true);
       await wait(1);
       send({ kind: "tool", id: "issues", name: "search_issues", arguments: '{ "milestone": "2.4" }' });
       await wait(0.3);
       note({ target: "[data-chat-block=working] canvas", title: "Activity scenes", code: "activityScenes" });
-      await wait(2.6);
+      await wait(3.4);
       send({ kind: "tool-result", id: "issues", result: '{ "open": 1 }' });
       send({ kind: "tool", id: "file", name: "read_file", arguments: '{ "path": "benchmarks.json" }' });
-      await wait(1.2);
+      await wait(2.4);
       send({ kind: "tool-result", id: "file", result: '{ "runs": 40 }' });
       send({ kind: "tool", id: "tests", name: "run_tests", arguments: '{ "suite": "all" }' });
+      note();
       setPill(false);
-      await wait(0.2);
-      note({ target: ".tour-views", title: "Views for steps", code: "detailMode", ring: true });
+      await wait(0.6);
+      note({ target: ".tour-views", title: "Views for steps", code: "detailMode", ring: true, above: true });
       await point(".tour-views button");
+      await wait(0.6);
       for (let index = 1; index < VIEWS.length; index += 1) {
         await click(".tour-views button");
-        await wait(1.1);
+        await wait(1.8);
       }
       park();
       note({ target: "[data-step=chip]", title: "Tool labels, icons", code: "describeTool" });
-      await wait(2.3);
+      await wait(3);
       note();
       await type("Include the mobile tests.");
       attach();
       await wait(0.3);
       note({ target: "[data-chat=composer] li", title: "Attachments", code: "attachments" });
-      await wait(1.8);
+      await wait(2.4);
       note();
       await point(SEND);
       await click(SEND);
       park();
       dispatch({ kind: "steered", inputId: "Include the mobile tests." });
-      await wait(0.2);
+      await wait(0.3);
       note({ target: "[data-chat=steered]", title: "Input during a run", code: "onSend" });
-      await wait(2.3);
-      send({ kind: "tool-result", id: "tests", result: "248 passed" });
+      await wait(2.8);
       note();
+      send({ kind: "tool-result", id: "tests", result: "248 passed" });
+      await wait(0.4);
       await reply(REPLY.slice(0, 80), 1);
       note({ target: "table", title: "Streaming Markdown", code: "ChatMessages" });
       await reply(REPLY.slice(80), 1);
-      await wait(1.6);
+      await wait(2.4);
       note();
       await reply(CHART, 1);
       dispatch({ kind: "turn-done" });
       setRunning(false);
-      await wait(0.2);
+      await wait(0.4);
       note({ target: ".showcase-chart", title: "Custom code block", code: "codeBlockOptions" });
-      await wait(2.4);
+      await wait(3.4);
       note();
       send({ kind: "action", actionId: "date", owner: "schedule", text: "When should the rollout start?", payload: { days: DAYS } });
-      await wait(0.3);
+      await wait(0.4);
       note({ target: ".widget-days", title: "Custom widget", code: "renderAction" });
-      await wait(1.6);
+      await wait(3);
       await point(".widget-days > div:nth-child(2) button");
       note();
       await click(".widget-days > div:nth-child(2) button");
-      await wait(0.8);
+      await wait(1.4);
       setControls(true);
-      await wait(0.2);
-      note({ target: ".tour-controls", title: "Custom controls", code: "toolbarLeft", ring: true });
+      await wait(0.3);
+      note({ target: ".tour-controls", title: "Custom controls", code: "toolbarLeft", ring: true, above: true });
+      await wait(0.8);
       await point(".tour-web");
       await click(".tour-web");
-      await wait(1.5);
-      note({ target: ".tour-send", title: "Custom buttons", code: "QuasselProvider", ring: true });
+      await wait(2);
+      note({ target: ".tour-send", title: "Custom buttons", code: "QuasselProvider", ring: true, above: true });
       park();
-      await wait(2.2);
+      await wait(2.8);
       setBar(true);
-      await wait(0.2);
+      await wait(0.3);
       note({ target: "[data-chat=bar]", title: "Custom input bar", code: "bar" });
-      await wait(2.2);
-      note({ target: "[data-tour-title]", title: "Themes", code: "--qsl-*" });
+      await wait(2.8);
+      note({ target: ".showcase-chart", title: "Themes", code: "--qsl-*" });
+      await wait(0.6);
       for (const next of THEMES) {
         setTheme(next);
-        await wait(1.4);
+        await wait(2.2);
       }
       setTheme("");
       setBar(false);
       setControls(false);
       setTeam(true);
-      await wait(0.2);
+      note();
+      await wait(0.4);
       note({ target: "[data-chat=thread-summary]", title: "Team chat", code: "layout=\"multi-party\"" });
-      await wait(3);
+      await wait(4.4);
       note();
       await wait(0.4);
       root.current?.setAttribute("data-tour-done", "");

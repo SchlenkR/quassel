@@ -3,6 +3,16 @@
 quassel is a chat library for streaming agent replies and team conversations.
 Use it in React or [on any web page](#without-react).
 
+- **See what the agent does.** Thinking, tool calls and results stream in as they happen. [Seven views](#agents-at-work) range from hidden to every detail.
+- **Decide what people can change.** Offer all views, a few, or fix one. Opening steps, copying, attaching files and writing [can each be turned off](https://schlenkr.github.io/quassel/#views).
+- **Add your own components.** Show [a date picker, a form or an approval](#your-own-widgets) above the input. Replace [tool steps, cards and buttons](#your-own-controls).
+- **Match your app.** Over 70 [CSS variables](#your-own-style) set colors, fonts, corners and spacing, in light and dark.
+- **Step in at any time.** People can [send another message or stop the run](#steer-or-stop-a-run) while the agent works.
+- **Connect any backend.** Your app passes in [plain events](docs/guide.md#connect-a-backend). They can come over server-sent events, a WebSocket or anything else.
+- **Skip the spinner.** While the agent works, one of [135 small scenes](#animated-activity-indicator) plays, or one you draw yourself.
+
+**[Open the playground](https://schlenkr.github.io/quassel/)** to try all of it.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/release-dark.webp">
@@ -10,20 +20,8 @@ Use it in React or [on any web page](#without-react).
   </picture>
 </p>
 
-[Open the playground](https://schlenkr.github.io/quassel/)
-
-- [Streaming Markdown](#markdown-reports) and code
-- [Thinking and tool calls](#agents-at-work) in 7 views
-- [135 activity animations](#animated-activity-indicator) or your own
-- [Steering, stop and retry](#steer-or-stop-a-run)
-- [Pill composer](#pill-composer) with voice and files
-- [Light and dark themes](#your-own-style) in CSS
-- [Your own controls](#your-own-controls) in replies and in the input
-- [Your own widgets](#your-own-widgets) for dates, forms or approvals
-- [Team threads](#team-chats) and mentions
-- [Works without React](#without-react), with one import
-- [English and German labels](docs/guide.md#texts)
-- [Screen reader announcements](docs/guide.md#screen-readers)
+Also built in: [streaming Markdown](#markdown-reports), [a pill composer with voice and files](#pill-composer), [team threads and mentions](#team-chats),
+[English and German labels](docs/guide.md#texts) and [screen reader announcements](docs/guide.md#screen-readers).
 
 ## Agents at work
 
@@ -37,7 +35,14 @@ Your app can replace the group with a [turn summary](docs/guide.md#turn-summarie
   </picture>
 </p>
 
-[Try it](https://schlenkr.github.io/quassel/#tools) | [Step groups](https://schlenkr.github.io/quassel/#activity) | [Timestamps](https://schlenkr.github.io/quassel/#layout)
+Your app chooses the views people can switch between. Leave out the switch to fix one view.
+
+```tsx
+<DetailModeSwitch mode={view} modes={["grouped", "full"]} onChange={setView} />
+<ChatMessages detailMode={view} messages={messages} stepsExpandable={false} />
+```
+
+[Try it](https://schlenkr.github.io/quassel/#tools) | [Views and limits](https://schlenkr.github.io/quassel/#views) | [Step groups](https://schlenkr.github.io/quassel/#activity) | [Timestamps](https://schlenkr.github.io/quassel/#layout)
 
 ## Animated activity indicator
 

@@ -1,9 +1,10 @@
-import { useEffect, useReducer, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useContext, useLayoutEffect, useReducer, useState, useSyncExternalStore } from "react";
 import {
   applyEvent,
   ChatInputToolbar,
   ChatMessages,
   ChatPanel,
+  DETAIL_MODES,
   DetailModeSwitch,
   englishTexts,
   germanTexts,
@@ -16,129 +17,100 @@ import {
   type QuasselButtonProps,
 } from "@schlenkr/quassel";
 import { BarDemo } from "./BarDemo";
+import { DEMO_GROUPS, DEMOS, type DemoId } from "./demos";
 import { useFakeAgent } from "./fakeAgent";
 import { activity, report, research, steps, widgetActions } from "./samples";
 import { PillDemo } from "./PillDemo";
 import { ScenesDemo } from "./ScenesDemo";
+import { Check, SchemeContext, Stage, Toggles, type Scheme } from "./Stage";
 import { TeamChat } from "./TeamDemo";
 import { ToolDemo } from "./ToolDemo";
+import { ViewsDemo } from "./ViewsDemo";
 import { describeWidget, renderWidget } from "./widgets";
 
-const DEMOS = [
-  { id: "read", title: "Read only", note: "Transcript without a composer" },
-  { id: "activity", title: "Activity", note: "Step groups, waiting and system messages" },
-  { id: "scenes", title: "Activity scenes", note: "What the dot plays while the agent works" },
-  { id: "markdown", title: "Markdown", note: "Report with lists, tables and a quote" },
-  { id: "layout", title: "Layout", note: "Message backgrounds and timestamps" },
-  { id: "tools", title: "Tool labels", note: "Host labels, icons and turn summaries" },
-  { id: "input", title: "Input card", note: "Stop, interjecting, attachments" },
-  { id: "pill", title: "Pill composer", note: "One button: speak, send, stop" },
-  { id: "fences", title: "Custom code blocks", note: "Render a progress meter from Markdown" },
-  { id: "files", title: "Files without text", note: "Send a file from an external picker" },
-  { id: "pill-details", title: "Standalone pill", note: "Show previews outside the input" },
-  { id: "widgets", title: "Your own widgets", note: "Host components above the input" },
-  { id: "bar", title: "Input bar", note: "Entries on the composer" },
-  { id: "team", title: "Team chat", note: "Authors, threads, reactions, mentions" },
-  { id: "themes", title: "Themes", note: "Only --qsl-* overridden" },
-  { id: "slots", title: "Slots", note: "Custom buttons through QuasselProvider" },
-  { id: "plain", title: "Without React", note: "mountChat on a plain HTML page" },
-] as const;
-
-type DemoId = (typeof DEMOS)[number]["id"];
-
-const MODES: DetailMode[] = ["off", "current", "icons", "chips", "grouped", "compact", "full"];
 const SUGGESTIONS = ["What are the next steps?", "Can you give an example?", "Summarize the main points."];
-
-function Toggles<T extends string>({ values, value, onChange }: { values: readonly T[]; value: T; onChange: (value: T) => void }) {
-  return (
-    <div className="toggles">
-      {values.map((entry) => (
-        <button aria-pressed={entry === value} className="toggle" key={entry} onClick={() => onChange(entry)} type="button">{entry}</button>
-      ))}
-    </div>
-  );
-}
-
-function Stage({ title, note, head, children }: { title: string; note: string; head?: ReactNode; children: ReactNode }) {
-  return (
-    <>
-      <div className="stage-head">
-        <div>
-          <h2>{title}</h2>
-          <p>{note}</p>
-        </div>
-        {head}
-      </div>
-      <div className="stage-body">{children}</div>
-    </>
-  );
-}
 
 function subscribeHash(onChange: () => void) {
   window.addEventListener("hashchange", onChange);
   return () => window.removeEventListener("hashchange", onChange);
 }
 
-const demoOfHash = (): DemoId => DEMOS.find(({ id }) => `#${id}` === window.location.hash)?.id ?? "tools";
+const demoOfHash = (): DemoId => DEMOS.find(({ id }) => `#${id}` === window.location.hash)?.id ?? DEMOS[0].id;
+
+const SCHEMES: readonly Scheme[] = ["light", "dark"];
 
 export function App() {
   const demo = useSyncExternalStore(subscribeHash, demoOfHash);
-  const menu = useRef<HTMLElement>(null);
-  useEffect(() => {
-    menu.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest", inline: "center" });
+  const [scheme, setScheme] = useState<Scheme>(() => window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+  useLayoutEffect(() => {
+    document.documentElement.dataset.theme = scheme;
+  }, [scheme]);
+  useLayoutEffect(() => {
+    window.scrollTo(0, 0);
+    document.title = `${DEMOS.find(({ id }) => id === demo)!.title} - quassel playground`;
   }, [demo]);
   return (
-    <div className="shell">
-      <aside className="menu" ref={menu}>
-        <h1><a href="https://github.com/SchlenkR/quassel">quassel</a></h1>
-        {DEMOS.map((entry) => (
-          <a aria-current={entry.id === demo ? "page" : undefined} className="menu-item" href={`#${entry.id}`} key={entry.id}>
-            <span className="menu-title">{entry.title}</span>
-            <span className="menu-note">{entry.note}</span>
-          </a>
-        ))}
-      </aside>
-      <main className="stage">
-        {demo === "read" && <ReadDemo />}
-        {demo === "activity" && <ActivityDemo />}
-        {demo === "scenes" && (
-          <Stage title="Activity scenes" note="activityScenes on ChatMessages chooses the scenes. Click one to add or remove it.">
-            <ScenesDemo />
-          </Stage>
-        )}
-        {demo === "markdown" && (
-          <Stage title="Markdown" note="Resize the chat to compare wrapping and horizontal scrolling inside the second table.">
-            <ChatMessages messages={report} maxWidth={660} />
-          </Stage>
-        )}
-        {demo === "layout" && <LayoutDemo />}
-        {demo === "tools" && <ToolLabelDemo />}
-        {demo === "input" && <InputDemo />}
-        {demo === "pill" && <div className="stage-body stage-body-full"><PillDemo /></div>}
-        {demo === "fences" && <CodeBlockDemo />}
-        {demo === "files" && <ExternalFileDemo />}
-        {demo === "pill-details" && <PillDetailsDemo />}
-        {demo === "widgets" && <WidgetDemo />}
-        {demo === "bar" && <BarDemo />}
-        {demo === "team" && <TeamDemo />}
-        {demo === "themes" && <ThemeDemo />}
-        {demo === "slots" && <SlotDemo />}
-        {demo === "plain" && (
-          <Stage title="Without React" note="An HTML page of its own: mountChat shows the chat, the date form is made of plain DOM nodes.">
-            <iframe className="plain-page" src="./plain.html" title="quassel without React" />
-          </Stage>
-        )}
-      </main>
-    </div>
+    <SchemeContext value={scheme}>
+      <div className="shell">
+        <aside className="menu">
+          <h1>quassel</h1>
+          <p className="menu-intro">Chat for React and plain HTML</p>
+          <select aria-label="Demo" className="menu-select" onChange={(event) => { window.location.hash = event.target.value; }} value={demo}>
+            {DEMO_GROUPS.map(({ title, demos }) => (
+              <optgroup key={title} label={title}>{demos.map((entry) => <option key={entry.id} value={entry.id}>{entry.title}</option>)}</optgroup>
+            ))}
+          </select>
+          <nav aria-label="Demos">
+            {DEMO_GROUPS.map(({ title, demos }) => (
+              <section key={title}>
+                <h2>{title}</h2>
+                {demos.map((entry) => <a aria-current={entry.id === demo ? "page" : undefined} href={`#${entry.id}`} key={entry.id}>{entry.title}</a>)}
+              </section>
+            ))}
+          </nav>
+          <footer>
+            <Toggles label="Colors" onChange={setScheme} value={scheme} values={SCHEMES} />
+            <div className="menu-links">
+              <a href="https://github.com/SchlenkR/quassel">GitHub</a>
+              <a href="https://www.npmjs.com/package/@schlenkr/quassel">npm</a>
+              <a href="https://github.com/SchlenkR/quassel/blob/main/docs/guide.md">Guide</a>
+            </div>
+          </footer>
+        </aside>
+        <main className="stage" data-flow={demo === "scenes" || demo === "pill" ? "" : undefined}>
+          {demo === "read" && <ReadDemo />}
+          {demo === "activity" && <ActivityDemo />}
+          {demo === "views" && <ViewsDemo />}
+          {demo === "scenes" && <Stage demo="scenes" plain><ScenesDemo /></Stage>}
+          {demo === "markdown" && <Stage demo="markdown"><ChatMessages messages={report} maxWidth={660} /></Stage>}
+          {demo === "layout" && <LayoutDemo />}
+          {demo === "tools" && <ToolLabelDemo />}
+          {demo === "input" && <InputDemo />}
+          {demo === "pill" && <Stage demo="pill" plain><PillDemo /></Stage>}
+          {demo === "fences" && <CodeBlockDemo />}
+          {demo === "files" && <ExternalFileDemo />}
+          {demo === "pill-details" && <PillDetailsDemo />}
+          {demo === "widgets" && <WidgetDemo />}
+          {demo === "bar" && <BarDemo />}
+          {demo === "team" && <TeamDemo />}
+          {demo === "themes" && <ThemeDemo />}
+          {demo === "slots" && <SlotDemo />}
+          {demo === "plain" && <Stage demo="plain"><iframe className="plain-page" key={scheme} src={`./plain.html?theme=${scheme}`} title="quassel without React" /></Stage>}
+        </main>
+      </div>
+    </SchemeContext>
   );
 }
 
+const LANGUAGES = ["en", "de"] as const;
+type Language = (typeof LANGUAGES)[number];
+
 function ReadDemo() {
-  const [language, setLanguage] = useState<"de" | "en">("en");
+  const [language, setLanguage] = useState<Language>("en");
   const texts = language === "de" ? germanTexts : englishTexts;
   const [detailMode, setDetailMode] = useState<DetailMode>("grouped");
   return (
-    <Stage head={<><Toggles onChange={setLanguage} value={language} values={["de", "en"]} /><Toggles onChange={setDetailMode} value={detailMode} values={MODES} /></>} note="ChatMessages without a composer, step detail level switchable." title="Read only">
+    <Stage demo="read" controls={<><Toggles label="Labels" onChange={setLanguage} value={language} values={LANGUAGES} /><Toggles label="View" onChange={setDetailMode} value={detailMode} values={DETAIL_MODES} /></>}>
       <ChatMessages texts={texts} detailMode={detailMode} messages={[...research, ...steps]} showTimestamps timestampOptions={{ timeZone: "UTC" }} />
     </Stage>
   );
@@ -148,8 +120,7 @@ function ActivityDemo() {
   const [state, setState] = useState<"running" | "waiting">("running");
   const [messages] = useState(() => activity(Date.now()));
   return (
-    <Stage title="Activity" note="Expand any group to inspect the steps. Switch to waiting to see the status row."
-      head={<Toggles onChange={setState} value={state} values={["running", "waiting"]} />}>
+    <Stage demo="activity" controls={<Toggles label="Agent" onChange={setState} value={state} values={["running", "waiting"]} />}>
       <ChatMessages messages={messages[state]} detailMode="grouped" showTimestamps running />
     </Stage>
   );
@@ -167,24 +138,22 @@ function LayoutDemo() {
   const [gap, setGap] = useState(4);
   const [indent, setIndent] = useState(0);
   return (
-    <Stage title="Layout" note="Times sit below the newest prompt and answer, others appear on hover. Above and aside show them at turn starts, after pauses and on new days." head={
-      <div className="layout-controls">
-        <label>User background<select value={userWidth} onChange={(event) => setUserWidth(event.target.value as typeof userWidth)}>
+    <Stage demo="layout" controls={<>
+        <label className="control">User background<select value={userWidth} onChange={(event) => setUserWidth(event.target.value as typeof userWidth)}>
           <option value="content">Fits the text</option><option value="80%">80% of the row</option><option value="full">Full row</option>
         </select></label>
-        <label>Timestamps<select disabled={position === "below"} value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
+        <label className="control">Timestamps<select disabled={position === "below"} value={show} onChange={(event) => setShow(event.target.value as typeof show)}>
           <option value="turns">Turn starts and pauses</option><option value="all">Every block</option>
         </select></label>
-        <label>Position<select value={position} onChange={(event) => setPosition(event.target.value as typeof position)}>
+        <label className="control">Position<select value={position} onChange={(event) => setPosition(event.target.value as typeof position)}>
           <option value="below">Below</option><option value="above">Above</option><option value="aside">Aside</option>
         </select></label>
-        <label>Align<select disabled={position === "aside"} value={align} onChange={(event) => setAlign(event.target.value as typeof align)}>
+        <label className="control">Align<select disabled={position === "aside"} value={align} onChange={(event) => setAlign(event.target.value as typeof align)}>
           <option value="start">Left</option><option value="end">Right</option><option value="message">Message side</option>
         </select></label>
-        <label>Gap<input type="range" min={0} max={24} value={gap} onChange={(event) => setGap(Number(event.target.value))} />{gap} px</label>
-        <label>Indent<input type="range" min={0} max={48} value={indent} onChange={(event) => setIndent(Number(event.target.value))} />{indent} px</label>
-      </div>
-    }>
+        <label className="control">Gap<input type="range" min={0} max={24} value={gap} onChange={(event) => setGap(Number(event.target.value))} />{gap} px</label>
+        <label className="control">Indent<input type="range" min={0} max={48} value={indent} onChange={(event) => setIndent(Number(event.target.value))} />{indent} px</label>
+    </>}>
       <ChatMessages messages={layoutMessages} detailMode="grouped" showTimestamps bubbleOptions={{ userBackgroundFullWidth: userWidth === "80%" ? userWidth : userWidth === "full" }}
         timestampOptions={{ position, align, show, gap, indent, timeZone: "UTC", showDaySeparators: true }} />
     </Stage>
@@ -195,19 +164,17 @@ function ToolLabelDemo() {
   const [detailMode, setDetailMode] = useState<DetailMode>("grouped");
   const [summaries, setSummaries] = useState(true);
   return (
-    <Stage title="Tool labels" note="describeTool gives every tool a label and an icon in all detail modes and in the popover; in grouped mode renderTurnSummary shows one host summary per turn instead of the step groups." head={
-      <div className="layout-controls">
-        <label><input type="checkbox" checked={summaries} onChange={(event) => setSummaries(event.target.checked)} />Summary per turn</label>
-        <Toggles onChange={setDetailMode} value={detailMode} values={MODES} />
-      </div>
-    }>
+    <Stage demo="tools" controls={<>
+      <Toggles label="View" onChange={setDetailMode} value={detailMode} values={DETAIL_MODES} />
+      <Check checked={summaries} label="Own summary per turn" onChange={setSummaries} />
+    </>}>
       <ToolDemo detailMode={detailMode} summaries={summaries} />
     </Stage>
   );
 }
 
 function InputDemo() {
-  const [language, setLanguage] = useState<"de" | "en">("en");
+  const [language, setLanguage] = useState<Language>("en");
   const texts = language === "de" ? germanTexts : englishTexts;
   const { messages, running, agent } = useFakeAgent();
   const [detailMode, setDetailMode] = useState<DetailMode>("grouped");
@@ -215,12 +182,12 @@ function InputDemo() {
   const [showTimestamps, setShowTimestamps] = useState(false);
   const [suggestionCount, setSuggestionCount] = useState(SUGGESTIONS.length);
   return (
-    <Stage head={<div className="layout-controls">
-      <label>Suggestions<select value={suggestionCount} onChange={(event) => setSuggestionCount(Number(event.target.value))}>
+    <Stage demo="input" controls={<>
+      <label className="control">Suggestions<select value={suggestionCount} onChange={(event) => setSuggestionCount(Number(event.target.value))}>
         {[0, 1, 2, 3].map((count) => <option key={count} value={count}>{count}</option>)}
       </select></label>
-      <Toggles onChange={setLanguage} value={language} values={["de", "en"]} />
-    </div>} note="Keep your inputs and only the latest reply between them, or show intermediate replies too. Try interjecting while the simulated agent works." title="Input card">
+      <Toggles label="Labels" onChange={setLanguage} value={language} values={LANGUAGES} />
+    </>}>
       <ChatPanel
         className="panel"
         composer={
@@ -258,17 +225,15 @@ function InputDemo() {
 }
 
 function CodeBlockDemo() {
-  const [closed, setClosed] = useState(true);
-  const text = ["Upload progress", "", "```text", "Three of four files received.", "```", "", "```progress", "75"].join("\n");
+  const [block, setBlock] = useState<"complete" | "streaming">("complete");
+  const text = ["Three of four files have arrived:", "", "```progress", "75"].join("\n");
   return (
-    <Stage title="Custom code blocks" note="Open the progress fence to see what the reader sees while the value is streaming." head={
-      <button className="toggle" onClick={() => setClosed(!closed)} type="button">{closed ? "Open fence" : "Close fence"}</button>
-    }>
-      <ChatMessages messages={[{ key: "progress", role: "assistant", text: closed ? text + "\n```" : text }]} running
-        codeBlockOptions={{ showCopyButton: true, renderers: {
+    <Stage compact demo="fences" controls={<Toggles label="Block" onChange={setBlock} value={block} values={["complete", "streaming"]} />}>
+      <ChatMessages key={block} messages={[{ key: "progress", role: "assistant", text: block === "complete" ? text + "\n```" : text }]} running
+        codeBlockOptions={{ renderers: {
           progress: ({ text, complete }) => complete
-            ? <label>Upload progress <progress max={100} value={Number(text)} /> {text}%</label>
-            : <span role="status">Receiving progress...</span>,
+            ? <div aria-label="Upload" aria-valuemax={100} aria-valuenow={Number(text)} className="meter" role="progressbar"><span style={{ width: `${text}%` }} /><b>{text}%</b></div>
+            : <span role="status">Receiving progress ...</span>,
         } }} />
     </Stage>
   );
@@ -278,9 +243,9 @@ function ExternalFileDemo() {
   const [file, setFile] = useState<File>();
   const [sent, setSent] = useState("");
   return (
-    <Stage title="Files without text" note="Choose a file, then click Send or press Enter with the draft empty.">
+    <Stage compact demo="files">
       <div className="composer-example">
-        <label>Choose a file <input type="file" onChange={(event) => {
+        <label className="file-picker">Your file picker<input type="file" onChange={(event) => {
           setFile(event.target.files?.[0]);
           event.target.value = "";
         }} /></label>
@@ -299,7 +264,7 @@ function PillDetailsDemo() {
   const [details, setDetails] = useState<HTMLDivElement | null>(null);
   const [sent, setSent] = useState("");
   return (
-    <Stage title="Standalone pill" note="Attach a file to preview it below the pill.">
+    <Stage compact demo="pill-details">
       <div className="composer-example">
         <ChatInputToolbar detailsContainer={details} layout="pill" onSend={(text, files) => {
           setSent([text, ...(files ?? []).map((file) => file.name)].filter(Boolean).join(" - "));
@@ -321,7 +286,7 @@ function WidgetDemo() {
     dispatch({ kind: "action", actionId: crypto.randomUUID(), owner: null, text: `Apply "${text}" as is?`, payload: {}, at });
   };
   return (
-    <Stage note="renderAction puts any component above the input. A date picker, a slider and an approval are open here; the results stay in the transcript. Send a message to add the default card." title="Your own widgets">
+    <Stage demo="widgets">
       <ChatPanel className="panel" composer={<ChatInputToolbar onSend={ask} rows={1} />} maxWidth={760}>
         <ChatMessages
           messages={messages}
@@ -340,28 +305,24 @@ function WidgetDemo() {
 }
 
 function TeamDemo() {
-  const [language, setLanguage] = useState<"de" | "en">("en");
+  const [language, setLanguage] = useState<Language>("en");
   return (
-    <Stage head={<Toggles onChange={setLanguage} value={language} values={["de", "en"]} />} note="layout=&quot;multi-party&quot;: header per author, reply summary with an approval chip from renderMessageDecorations, cards through renderCard, reactions, the unread divider and a highlighted question. Open a thread and reply." title="Team chat">
+    <Stage demo="team" controls={<Toggles label="Labels" onChange={setLanguage} value={language} values={LANGUAGES} />}>
       <TeamChat key={language} texts={language === "de" ? germanTexts : englishTexts} />
     </Stage>
   );
 }
 
-const THEMES = ["default", "theme-sunset", "theme-emerald"] as const;
-const SCHEMES = ["light", "dark"] as const;
+const THEMES = { quassel: "", sunset: "theme-sunset", emerald: "theme-emerald", blue: "theme-host" } as const;
+type Theme = keyof typeof THEMES;
 
 function ThemeDemo() {
-  const [theme, setTheme] = useState<(typeof THEMES)[number]>("theme-sunset");
-  const [scheme, setScheme] = useState<(typeof SCHEMES)[number]>("light");
+  const [theme, setTheme] = useState<Theme>("sunset");
+  const scheme = useContext(SchemeContext);
   return (
-    <Stage
-      head={<div className="toggles"><Toggles onChange={setTheme} value={theme} values={THEMES} /><Toggles onChange={setScheme} value={scheme} values={SCHEMES} /></div>}
-      note="No component code: a wrapper sets --qsl-* (themes.css) and data-theme."
-      title="Themes"
-    >
-      <div className={`theme-canvas ${theme}`} data-theme={scheme}>
-        <ChatPanel className="panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} />}>
+    <Stage demo="themes" controls={<Toggles label="Theme" onChange={setTheme} value={theme} values={Object.keys(THEMES) as Theme[]} />}>
+      <div className={`theme-canvas ${THEMES[theme]}`} data-theme={scheme}>
+        <ChatPanel className="panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} />} maxWidth={760}>
           <ChatMessages detailMode="chips" messages={steps as Message[]} />
         </ChatPanel>
       </div>
@@ -380,7 +341,7 @@ function PlainButton({ children, title: _title, className, variant, size, ...res
 function SlotDemo() {
   const { messages, running, agent } = useFakeAgent();
   return (
-    <Stage note="QuasselProvider replaces the button with one of the host; quassel's layout classes stay in effect." title="Slots">
+    <Stage demo="slots">
       <QuasselProvider components={{ Button: PlainButton }}>
         <ChatPanel className="panel" composer={<ChatInputToolbar onSend={(text) => agent.send(text)} onStop={() => agent.stop()} rows={1} running={running} />}>
           <ChatMessages messages={messages.length ? messages : research} running={running} />

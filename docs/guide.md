@@ -1234,7 +1234,8 @@ against its own folder inside a chat that resolves against something else:
   its own keyframes `qsl-*`.
 - There is no global reset. The Tailwind preflight applies only to elements with `data-quassel`
   (the roots of panel, transcript, composer, Markdown, popover and primitives) and their descendants,
-  with zero specificity. The scoped reset also hides WebKit scrollbars.
+  with zero specificity. The scoped reset also hides WebKit scrollbars. Wide tables and code
+  blocks keep a thin one in the colors of the theme.
 - The rules live in the cascade layers `theme`, `base`, `components` and `utilities`. Unlayered rules of the
   host therefore always win - good for custom classes through `className`, but global element
   rules of the host (`button { ... }`, `a { ... }`) reach into quassel too. Such rules belong in
@@ -1263,6 +1264,12 @@ sources along) and run `pnpm --filter @schlenkr/quassel dev` in quassel. That ke
 reloads the file on every change.
 
 ## Upgrading
+
+### Upgrading from 0.21.0
+
+A custom code block that is still streaming below other text now reports `complete: false`. Before,
+it could report `true` too early. The scrollbar of wide tables and code blocks is thin and has no
+track. `ActivityIndicator` stays sharp when CSS makes it larger than 60 by 24 pixels.
 
 ### Upgrading from 0.20
 
@@ -1368,12 +1375,14 @@ pnpm build      # build stylesheet and gallery
 
 The gallery is also the public playground: https://schlenkr.github.io/quassel/. Every push to
 `main` publishes it (`.github/workflows/playground.yml`). Each demo has its own address, for
-example `#scenes`, `#pill` or `#themes`.
+example `#scenes`, `#pill` or `#themes`. The menu, the descriptions and the marks "Built in" and
+"Extension point" come from `packages/gallery/src/demos.ts`.
 
 In Activity, expand groups to inspect steps and errors, compare all three system tones and
 switch between a running step and the waiting state. Layout includes day dividers and controls
 for timestamp position, side, spacing and frequency. Markdown shows a report with narrow and
-wide tables. Your own widgets shows a date picker, a slider and an approval of the host above the
+wide tables. Views and limits turns single views, step details, copying, attachments and writing
+on and off. Activity scenes shows the code for the scenes you pick. Your own widgets shows a date picker, a slider and an approval of the host above the
 input, and resolved actions in the transcript. Without React shows `plain.html`, a page that uses
 `mountChat` and builds its date form from DOM nodes.
 Input bar shows one entry, several entries, overflow behind "+ N" and an entry that waits for

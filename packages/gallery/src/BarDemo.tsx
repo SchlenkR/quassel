@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { ChatInputToolbar, ChatMessages, ChatPanel, type ChatBarEntry } from "@schlenkr/quassel";
 import { research } from "./samples";
+import { Stage, Toggles } from "./Stage";
 import "./bar.css";
 
 type Setup = "one" | "several" | "overflow" | "attention";
@@ -120,23 +121,10 @@ export function BarDemo() {
     attention: answered ? [todo, changes] : [todo, changes, question],
   };
   return (
-    <>
-      <div className="stage-head">
-        <div>
-          <h2>Input bar</h2>
-          <p>Entries sit on the composer. A click opens one, Escape closes it, an entry that waits for you opens itself. Narrow the window to see the overflow.</p>
-        </div>
-        <div className="toggles">
-          {SETUPS.map((entry) => (
-            <button aria-pressed={entry === setup} className="toggle" key={entry} onClick={() => { setSetup(entry); setAnswered(false); }} type="button">{entry}</button>
-          ))}
-        </div>
-      </div>
-      <div className="stage-body">
-        <ChatPanel bar={entries[setup]} className="panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} />} maxWidth={760}>
-          <ChatMessages messages={research} />
-        </ChatPanel>
-      </div>
-    </>
+    <Stage demo="bar" controls={<Toggles label="Entries" onChange={(entry) => { setSetup(entry); setAnswered(false); }} value={setup} values={SETUPS} />}>
+      <ChatPanel bar={entries[setup]} className="panel" composer={<ChatInputToolbar onSend={() => undefined} rows={1} />} maxWidth={760}>
+        <ChatMessages messages={research} />
+      </ChatPanel>
+    </Stage>
   );
 }

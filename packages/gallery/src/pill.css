@@ -26,56 +26,18 @@
 }
 
 .pill-demo {
-    flex: 1;
-    overflow-y: auto;
-    padding: 32px;
+    margin-top: 16px;
+    padding: 24px 28px 32px;
+    border: 1px solid var(--qsl-border-soft);
+    border-radius: 17px;
     background: var(--qsl-background);
 }
 
-.pill-demo-heading {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 32px;
-}
 
-.pill-demo-heading h2 {
-    margin: 0;
-    font-size: 24px;
-    font-weight: 600;
-    letter-spacing: -0.6px;
-}
-
-.pill-demo-heading p, .pill-help {
+.pill-help {
     color: var(--qsl-muted-foreground);
     font-size: 13px;
     line-height: 1.5;
-}
-
-.pill-demo-heading p {
-    max-width: 440px;
-    margin: 8px 0 0;
-}
-
-.pill-theme-switch {
-    display: flex;
-    gap: 4px;
-}
-
-.pill-theme-switch button {
-    padding: 6px 12px;
-    border: 1px solid var(--qsl-border);
-    border-radius: 20px;
-    background: transparent;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
-}
-
-.pill-theme-switch button[aria-pressed="true"] {
-    background: var(--qsl-secondary);
 }
 
 .pill-playground {
@@ -152,7 +114,7 @@
     fill: var(--qsl-pill-background);
 }
 
-.pill-host-button:focus-visible, .pill-theme-switch button:focus-visible {
+.pill-host-button:focus-visible {
     outline: 2px solid var(--qsl-primary);
     outline-offset: 2px;
 }

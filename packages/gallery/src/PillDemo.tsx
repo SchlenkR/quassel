@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import { ChatInputToolbar, ChatMessages, type ChatInputHandle, type ChatMicrophone, type MicrophonePress } from "@schlenkr/quassel";
 import { useFakeAgent } from "./fakeAgent";
+import { SchemeContext } from "./Stage";
 import { englishTexts } from "./texts";
 import "./pill.css";
 
@@ -78,7 +79,7 @@ export function PillStates() {
 }
 
 export function PillDemo() {
-  const [theme, setTheme] = useState<"light" | "dark">("dark");
+  const scheme = useContext(SchemeContext);
   const [state, setState] = useState<ChatMicrophone["state"]>("idle");
   const [menu, setMenu] = useState(false);
   const [conversation, setConversation] = useState(false);
@@ -115,13 +116,7 @@ export function PillDemo() {
       setState("idle");
     },
   };
-  return <div className="pill-demo pill-palette" data-theme={theme}>
-    <header className="pill-demo-heading">
-      <div><h2>Pill composer</h2><p>Hold or tap the button to speak. Type while the agent runs to steer it.</p></div>
-      <div className="pill-theme-switch" aria-label="Color scheme">
-        {(["light", "dark"] as const).map((value) => <button key={value} type="button" aria-pressed={theme === value} onClick={() => setTheme(value)}>{value === "light" ? "Light" : "Dark"}</button>)}
-      </div>
-    </header>
+  return <div className="pill-demo pill-palette" data-theme={scheme}>
     <section className="pill-playground">
       {conversation && <div className="pill-conversation"><ChatMessages messages={messages} running={running} detailMode="grouped" texts={texts} /></div>}
       {menu && <p className="pill-help">Microphone, level and transcription are simulated. A click starts the recording, a second click ends it. Holding and releasing works too. Escape cancels.</p>}

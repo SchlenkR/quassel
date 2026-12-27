@@ -153,6 +153,38 @@
     margin-left: min((100cqw - var(--qsl-chat-column)) / 2, 100% - var(--qsl-chat-column));
 }
 
+/* Browsers with ::-webkit-scrollbar ignore it as soon as a standard scrollbar property is set. */
+@utility thin-scrollbar {
+    --qsl-scrollbar-thumb: color-mix(in srgb, var(--qsl-muted-foreground) 35%, transparent);
+    --qsl-scrollbar-thumb-hover: color-mix(in srgb, var(--qsl-muted-foreground) 60%, transparent);
+
+    @supports not selector(::-webkit-scrollbar) {
+        scrollbar-width: thin;
+        scrollbar-color: var(--qsl-scrollbar-thumb) transparent;
+    }
+
+    &::-webkit-scrollbar {
+        display: block;
+        width: 10px;
+        height: 10px;
+    }
+
+    &::-webkit-scrollbar-track,
+    &::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    &::-webkit-scrollbar-thumb {
+        border: 2px solid transparent;
+        border-radius: 999px;
+        background: var(--qsl-scrollbar-thumb) padding-box;
+    }
+
+    &::-webkit-scrollbar-thumb:hover {
+        background-color: var(--qsl-scrollbar-thumb-hover);
+    }
+}
+
 @utility text-body {
     font-size: var(--qsl-base);
     line-height: var(--qsl-line-height, 1.4);

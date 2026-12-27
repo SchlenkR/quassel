@@ -73,7 +73,8 @@ function fencedNodes(node: MarkdownNode): MarkdownNode[] {
   return node.type === "code" && node.lang ? [node] : node.children?.flatMap(fencedNodes) ?? [];
 }
 
-function annotateFences(this: { parse: (text: string) => MarkdownNode }, originalSource: string | undefined, last: boolean) {
+// Streamdown caches processors by plugin name and the first option only, so both values share one object.
+function annotateFences(this: { parse: (text: string) => MarkdownNode }, { originalSource, last }: { originalSource?: string; last: boolean }) {
   return (tree: MarkdownNode, file: { toString(): string }) => {
     const fences = fencedNodes(tree);
     if (!fences.length) return;
@@ -96,7 +97,7 @@ function useMarkdownPlugins(text: string, source: string | undefined, last: bool
   return useMemo((): BlockProps["remarkPlugins"] => {
     const plugins = inferColumns && text.includes("|") ? tablePlugins : defaultPlugins;
     if (source === undefined) return plugins;
-    return [...plugins, [annotateFences, source === text ? undefined : source, last]];
+    return [...plugins, [annotateFences, { originalSource: source === text ? undefined : source, last }]];
   }, [text, source, last, inferColumns]);
 }
 
@@ -178,7 +179,7 @@ function MarkdownLink({ href, children }: { href?: string; children?: ReactNode 
 }
 
 // Horizontal scrollbars stay visible - otherwise the overflow cannot be found.
-const scrollbar = "qsl:[scrollbar-width:thin] qsl:[&::-webkit-scrollbar]:block qsl:[&::-webkit-scrollbar]:h-2 qsl:[&::-webkit-scrollbar-thumb]:rounded-full qsl:[&::-webkit-scrollbar-thumb]:bg-border";
+const scrollbar = "qsl:thin-scrollbar";
 
 // The cover strips hide the cut at the edge; --qsl-scroll-cover comes from the surrounding bubble.
 const scrollCover = "qsl:bg-[linear-gradient(to_right,var(--qsl-scroll-cover,var(--qsl-background))_50%,transparent)_left/20px_100%_no-repeat_local,linear-gradient(to_left,var(--qsl-scroll-cover,var(--qsl-background))_50%,transparent)_right/20px_100%_no-repeat_local,linear-gradient(to_right,#00000047,transparent)_left/14px_100%_no-repeat_scroll,linear-gradient(to_left,#00000047,transparent)_right/14px_100%_no-repeat_scroll]";

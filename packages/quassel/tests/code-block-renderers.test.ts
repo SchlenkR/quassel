@@ -27,6 +27,13 @@ const render = (text: string, options: Partial<Parameters<typeof ChatMessages>[0
   })));
 const notes = () => [...container.querySelectorAll("aside")].map((note) => [note.title, note.textContent, note.dataset.complete]);
 
+test("an open fence below other text stays incomplete, also on the first render of the page", () => {
+  render("Three of four files:\n\n```note\n75", { running: true });
+  assert.deepEqual(notes(), [["note", "75", "false"]]);
+  render("Three of four files:\n\n```note\n75\n```", { running: true });
+  assert.deepEqual(notes(), [["note", "75", "true"]]);
+});
+
 test("registered fences replace the whole code block and unmatched code keeps its controls", () => {
   const markdown = ["`inline`", "```note title", "  Keep <tags> & spaces  ", "", "```", "~~~js", "value", "~~~", "```constructor", "plain", "```"].join("\n");
   for (const role of ["assistant", "user", "system"] as const) {

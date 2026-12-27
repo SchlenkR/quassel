@@ -33,18 +33,20 @@ function animate(canvas: HTMLCanvasElement, getScenes: () => Record<string, Acti
   let colors = "";
   let checked = Number.NEGATIVE_INFINITY;
   let pen = createPen(context, [0, 0, 0], [0, 0, 0]);
+  let enlarged = 1;
   let request = 0;
   const frame = (milliseconds: number) => {
     const time = milliseconds / 1000;
     if (time - checked >= COLOR_CHECK_SECONDS) {
       checked = time;
+      enlarged = Math.max(1, canvas.clientWidth / WIDTH);
       const { color, caretColor } = style;
       if (colors !== color + caretColor) {
         colors = color + caretColor;
         pen = createPen(context, readRgb(color), readRgb(caretColor));
       }
     }
-    const scale = Math.max(2, window.devicePixelRatio || 1);
+    const scale = Math.max(2, window.devicePixelRatio || 1) * enlarged;
     if (canvas.width !== Math.round(WIDTH * scale)) {
       canvas.width = Math.round(WIDTH * scale);
       canvas.height = Math.round(HEIGHT * scale);

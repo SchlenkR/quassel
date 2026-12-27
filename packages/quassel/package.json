@@ -1,6 +1,6 @@
 {
   "name": "@schlenkr/quassel",
-  "version": "0.21.1",
+  "version": "0.22.0",
   "description": "Chat building blocks for React and plain HTML pages: streaming transcript with thinking and tool steps, input card, themable Tailwind styles and an event contract",
   "license": "MIT",
   "author": "Ronald Schlenker",

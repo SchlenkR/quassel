@@ -13,98 +13,98 @@ export const DEMO_GROUPS = [
   { title: "Messages", demos: [
     {
       id: "activity", title: "Activity", kind: "Built in",
-      text: "People see what the agent is doing. Steps between two replies form a group. Open a group to see the steps, open a step to see its input and result. With waiting, no step is active and only the animation shows that the agent works.",
+      text: "Steps between two replies are grouped. Click a group for its steps, click a step for its input and result. The waiting state is a run without an active step.",
       api: ["messages", "running", "detailMode"], guide: "transcript-modes-and-steps",
     },
     {
       id: "views", title: "Views and limits", kind: "Built in",
-      text: "Your app decides how much people see and what they can change. Offer all seven views, only a few, or fix one. Step details, copying and attachments can be turned off.",
+      text: "Seven views for the steps of the agent. The switch in the input offers all of them, a selection or none. Opening steps and groups, copying, attachments and writing can be locked.",
       api: ["detailMode", "DetailModeSwitch modes", "stepsExpandable", "groupsExpandable"], guide: "transcript-modes-and-steps",
     },
     {
       id: "scenes", title: "Activity scenes", kind: "Built in, extendable",
-      text: "A small animation below the last message shows that the agent is working. 135 scenes are built in and play in random order. Pick the ones you like or draw your own.",
+      text: "Animation below the last message while the agent works. 135 scenes are built in and play in random order. Selections and custom scenes are possible.",
       api: ["activityScenes", "ActivityScene"], guide: "activity-scenes",
     },
     {
       id: "markdown", title: "Markdown", kind: "Built in",
-      text: "Replies are Markdown. Headings, lists, tables, quotes and code are formatted while they stream in. A table that is too wide scrolls on its own.",
+      text: "Replies are Markdown with headings, lists, tables, quotes and code, formatted while they stream in. Wide tables scroll on their own.",
       api: ["ChatMessages", "maxWidth"], guide: "chatmessages",
     },
     {
       id: "layout", title: "Layout", kind: "Built in",
-      text: "Set how wide user messages are and where times appear. Below a message, the newest times stay visible and the others appear on hover.",
+      text: "Width of user messages and position of the times. Below a message, the newest times stay visible and the others appear on hover.",
       api: ["bubbleOptions", "timestampOptions"], guide: "message-actions-and-timestamps",
     },
     {
       id: "read", title: "Read only", kind: "Built in",
-      text: "The transcript works without an input, for example for a log or a shared chat. All labels come in English and German, and you can replace each of them.",
+      text: "Transcript without an input, for logs or shared chats. Labels are included in English and German and can be replaced.",
       api: ["ChatMessages", "texts"], guide: "chatmessages",
     },
     {
       id: "team", title: "Team chat", kind: "Built in, extendable",
-      text: "The same message list for conversations between people, with authors, threads, reactions, mentions and an unread line. The service card and the approval are components of this demo. Open a thread to see the approval.",
+      text: "Message list for several people, with authors, threads, reactions, mentions and an unread line. The service card and the approval are custom components of this demo.",
       api: ["layout=\"multi-party\"", "renderCard", "renderMessageDecorations"], guide: "multi-party-chats",
     },
   ] },
   { title: "Input", demos: [
     {
       id: "input", title: "Input card", kind: "Built in",
-      text: "The standard input. While the agent works, people can send another message or stop the run. The three buttons on the left switch between all and only the latest replies, the view of the steps, and the times.",
+      text: "Standard input with attachments, suggestions and stop. Messages can also be sent during a run. The buttons on the left switch between all and latest replies, the step view and the times.",
       api: ["ChatInputToolbar", "onSend", "onStop", "suggestions"], guide: "chatinputtoolbar",
     },
     {
       id: "pill", title: "Pill composer", kind: "Built in",
-      text: "A compact input with one button for microphone, send and stop. Your app records and transcribes. Here both are simulated.",
+      text: "Compact input with one button for microphone, send and stop. Recording and transcription come from the app and are simulated here.",
       api: ["layout=\"pill\"", "microphone", "replaceInput"], guide: "pill-composer",
     },
     {
       id: "pill-details", title: "Standalone pill", kind: "Built in",
-      text: "Previews of attached files can sit anywhere on your page. Attach a file to see it below the pill.",
+      text: "Pill composer with file previews outside the input. Attach a file to see one.",
       api: ["detailsContainer"], guide: "pill-composer",
     },
     {
       id: "files", title: "Files without text", kind: "Built in",
-      text: "For apps with their own file picker. As soon as a file is chosen, people can send it without writing anything.",
+      text: "Input for apps with their own file picker. A chosen file can be sent without text.",
       api: ["allowEmptySend", "attachments"], guide: "chatinputtoolbar",
     },
   ] },
   { title: "Extension points", demos: [
     {
       id: "tools", title: "Tool labels", kind: "Extension point",
-      text: "Agents call tools with names like read_file. Your app gives each tool a readable label and an icon. It can also replace the group of steps with a summary of its own.",
+      text: "Custom labels and icons for tools, and a custom summary per turn in place of the step group.",
       api: ["describeTool", "renderTurnSummary", "renderTool"], guide: "tool-labels-and-icons",
     },
     {
       id: "widgets", title: "Your own widgets", kind: "Extension point",
-      text: "An agent can ask for more than text. Your app shows its own component above the input and returns the result to the chat. The date picker, the slider and the approval belong to this demo. Send a message to see the default card.",
+      text: "Custom components above the input for questions from the agent. The date picker, the slider and the approval belong to this demo. Send a message to see the default card.",
       api: ["renderAction", "describeAction", "onDismissAction"], guide: "actions",
     },
     {
       id: "bar", title: "Input bar", kind: "Extension point",
-      text: "A row on top of the input for things that belong to the run, such as tasks, changed files or other agents. Your app supplies the entries. An entry that needs an answer opens itself.",
+      text: "Custom entries on top of the input, for example tasks, changed files or other agents. An entry that needs an answer opens itself.",
       api: ["bar", "ChatBarEntry"], guide: "chatpanel",
     },
     {
       id: "fences", title: "Custom code blocks", kind: "Extension point",
-      text: "Your app can show a code block of one language as a component. Here a progress block becomes a progress bar. Until the block is complete, people see a placeholder.",
+      text: "Custom component for code blocks of one language. Here a progress block becomes a progress bar, with a placeholder until the block is complete.",
       api: ["codeBlockOptions.renderers"], guide: "custom-code-blocks",
     },
     {
       id: "slots", title: "Custom buttons", kind: "Extension point",
-      text: "Does your app have its own buttons, cards or popovers? Pass them once and quassel uses them everywhere. The square buttons here come from the demo.",
+      text: "Custom buttons, cards and popovers in place of the built-in ones. The square buttons belong to this demo.",
       api: ["QuasselProvider"], guide: "slots-custom-primitives",
     },
     {
       id: "themes", title: "Themes", kind: "Extension point",
-      text: "Colors, corners, fonts and sizes are CSS variables. A theme is one class that sets some of them. Switch to dark at the bottom of the menu to see both versions.",
+      text: "Colors, corners, fonts and sizes are CSS variables. Each theme here is one CSS class.",
       api: ["--qsl-*", "data-theme"], guide: "theming",
     },
   ] },
   { title: "Embedding", demos: [
     {
       id: "plain", title: "Without React", kind: "Built in",
-      text: "This frame is an HTML page without React and without a build step. One import and one call show the chat. The date form is made of plain DOM elements.",
+      text: "HTML page without React and without a build step. The date form is made of plain DOM elements.",
       api: ["mountChat", "<quassel-chat>"], guide: "without-react",
     },
   ] },

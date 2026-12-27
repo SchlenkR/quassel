@@ -1,14 +1,14 @@
 # quassel
 
-quassel is a chat library for streaming agent replies and team conversations.
-Use it in React or [on any web page](#without-react).
+quassel is a customizable chat library for AI agents and team chats.
 
-- Thinking and tool calls in [seven views](#agents-at-work)
-- You decide [what people can change](https://schlenkr.github.io/quassel/#views)
-- [Your own components](#your-own-widgets) in the chat
-- [Your own look](#your-own-style) with CSS variables
-- Works with [any backend](docs/guide.md#connect-a-backend)
-- [135 small animations](#animated-activity-indicator) instead of a spinner
+- **Customizable:** [views](#agents-at-work), [buttons](#your-own-controls), [labels](docs/guide.md#texts), [layout](https://schlenkr.github.io/quassel/#layout)
+- **Themeable:** [70+ CSS variables](#your-own-style), light and dark
+- **Extensible:** [widgets](#your-own-widgets), [tool renderers, cards, code blocks](#your-own-controls), [animations](#animated-activity-indicator)
+- **Lockable:** [views, step details, copy, attachments](https://schlenkr.github.io/quassel/#views)
+- **Streaming:** [Markdown](#markdown-reports), [thinking, tool calls](#agents-at-work)
+- **Backend-agnostic:** [typed events](docs/guide.md#connect-a-backend) over SSE or WebSocket
+- **React or custom element:** [plain HTML, Vue, Svelte, Angular](#without-react)
 
 **[Open the playground](https://schlenkr.github.io/quassel/)**
 
@@ -22,7 +22,7 @@ Use it in React or [on any web page](#without-react).
 ## Agents at work
 
 Give each tool a [label and an icon](docs/guide.md#tool-labels-and-icons). Set [`detailMode`](docs/guide.md#transcript-modes-and-steps) to show one step, a group or every call.
-Your app can replace the group with a [turn summary](docs/guide.md#turn-summaries).
+`renderTurnSummary` replaces the group with a [turn summary](docs/guide.md#turn-summaries).
 
 <p align="center">
   <picture>
@@ -31,7 +31,7 @@ Your app can replace the group with a [turn summary](docs/guide.md#turn-summarie
   </picture>
 </p>
 
-Your app chooses the views people can switch between. Leave out the switch to fix one view.
+`modes` sets the views in the switch. Without the switch, the view is locked.
 
 ```tsx
 <DetailModeSwitch mode={view} modes={["grouped", "full"]} onChange={setView} />
@@ -65,7 +65,7 @@ const { ducks, train, basketball } = activityScenes;
 ## Pill composer
 
 With `layout="pill"`, one button switches between microphone, send and stop.
-Your app handles recording and transcription. File previews can sit outside the pill.
+Recording and transcription come from the host via `microphone`. `detailsContainer` moves file previews out of the pill.
 
 <p align="center">
   <picture>
@@ -151,8 +151,8 @@ The [Stop button](#steer-or-stop-a-run) is one example.
 
 ## Your own widgets
 
-An agent can ask for more than text. Your app puts any React component above the input,
-for example a date picker, a slider or an approval. These three are examples.
+`renderAction` renders any React component above the input, for example a date picker, a slider
+or an approval. These three are examples.
 quassel does not contain them.
 
 <p align="center">
@@ -163,7 +163,7 @@ quassel does not contain them.
 </p>
 
 Send an `action` event with an `owner` and your own data. [`renderAction`](docs/guide.md#actions) picks the component.
-When your app resolves the action, the result appears in the transcript.
+An `action-resolved` event puts the result into the transcript.
 
 ```tsx
 <ChatMessages
@@ -215,7 +215,7 @@ npm install @schlenkr/quassel
 ```
 
 This example keeps messages in local state. Press Enter to add a reply.
-Your app provides the [backend connection](docs/guide.md#connect-a-backend).
+The host provides the [backend connection](docs/guide.md#connect-a-backend).
 
 ```tsx
 import { useReducer } from "react";

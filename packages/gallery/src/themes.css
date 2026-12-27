@@ -4,6 +4,7 @@
     --qsl-primary: #c8552b;
     --qsl-primary-foreground: #ffffff;
     --qsl-background: #fbf4ef;
+    --qsl-card: #f7eae1;
     --qsl-foreground: #3a2a23;
     --qsl-secondary: #f3e0d4;
     --qsl-muted-foreground: #7c5d4f;
@@ -17,6 +18,7 @@
     --qsl-primary: #ff9166;
     --qsl-primary-foreground: #2e1a12;
     --qsl-background: #2d221e;
+    --qsl-card: #382a25;
     --qsl-foreground: #f2e4dc;
     --qsl-secondary: #45322a;
     --qsl-muted-foreground: #c9a998;
@@ -29,6 +31,7 @@
     --qsl-primary: #11855c;
     --qsl-primary-foreground: #ffffff;
     --qsl-background: #f1f8f4;
+    --qsl-card: #e7f3ec;
     --qsl-foreground: #1f3129;
     --qsl-secondary: #dcefe5;
     --qsl-muted-foreground: #4f6c5f;
@@ -44,6 +47,7 @@
     --qsl-primary: #5fd3a3;
     --qsl-primary-foreground: #0f2a1f;
     --qsl-background: #1b2a24;
+    --qsl-card: #22342c;
     --qsl-foreground: #e0f0e8;
     --qsl-secondary: #26392f;
     --qsl-muted-foreground: #9fc1b1;

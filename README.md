@@ -14,8 +14,10 @@ quassel is a customizable chat library for AI agents and team chats.
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/images/release-dark.webp">
-    <img src="docs/images/release.webp" width="544" alt="The agent checks issues and tests. A chart shows median search time falling from 240 to 120 ms. The next message has a template attached.">
+    <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/tour-still-dark.webp">
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/tour-still.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/tour-dark.webp">
+    <img src="docs/images/tour.webp" width="840" alt="A chat with notes at the side: voice input in the pill composer, activity scenes, views for steps, tool labels, attachments, input during a run, streaming Markdown, a custom code block, a widget, custom controls and buttons, the input bar, themes and the team chat.">
   </picture>
 </p>
 
@@ -45,22 +47,23 @@ Demos: [tool labels](https://schlenkr.github.io/quassel/#tools), [views and lock
 ## Activity indicator
 
 The indicator below the last message is visible while `running` is set, except while reply text
-streams. 135 scenes are built in.
-`activityScenes` takes a selection, [custom scenes](docs/guide.md#activity-scenes) or both.
+streams. It is one line high. Each scene runs once for five to seven seconds, then the next one
+starts. 67 of the 141 built-in scenes play by default. `activityScenes` takes another selection,
+[custom scenes](docs/guide.md#activity-scenes) or both.
 
 <p align="center">
   <picture>
     <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/images/activity-still-dark.webp">
     <source media="(prefers-reduced-motion: reduce)" srcset="docs/images/activity-still.webp">
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/activity-dark.webp">
-    <img src="docs/images/activity.webp" width="544" alt="A run in the chat. Below the active step a basketball, ducks, a train, a hamster wheel and a rocket play one after another. The reply takes their place.">
+    <img src="docs/images/activity.webp" width="544" alt="A run in the chat. Below the active step a paper plane, two orbiting dots and a muncher play one after another. The reply takes their place.">
   </picture>
 </p>
 
 ```tsx
-const { ducks, train, basketball } = activityScenes;
+const { tide, orbit, line } = activityScenes;
 
-<ChatMessages messages={messages} running activityScenes={{ ducks, train, basketball }} />
+<ChatMessages messages={messages} running activityScenes={{ tide, orbit, line }} />
 ```
 
 Demo: [activity scenes](https://schlenkr.github.io/quassel/#scenes)
@@ -87,7 +90,7 @@ Demos: [pill composer](https://schlenkr.github.io/quassel/#pill), [external file
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/images/steering-dark.webp">
-    <img src="docs/images/steering.webp" width="544" alt="The user adds mobile tests during a run. The group shows the active step and the elapsed time. A small train moves below the group. The input has a Stop button.">
+    <img src="docs/images/steering.webp" width="544" alt="The user adds mobile tests during a run. The group shows the active step and the elapsed time. A wave runs through a row of dots below the group. The input has a Stop button.">
   </picture>
 </p>
 

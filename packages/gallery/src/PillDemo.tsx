@@ -17,7 +17,7 @@ function useVoiceLevel(recording: boolean) {
   return level;
 }
 
-function VoiceStrip({ level, pending = false }: { level: number; pending?: boolean }) {
+export function VoiceStrip({ level, pending = false }: { level: number; pending?: boolean }) {
   return <div className="pill-voice" role="status" aria-label={pending ? texts.microphoneTranscribing : "Recording"}>
     <span className="pill-voice-label">{pending ? "Transcribing ..." : "Listening"}</span>
     <span className="pill-wave" aria-hidden="true">

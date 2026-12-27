@@ -22,9 +22,11 @@ import "./showcase.css";
 import { ChoiceCard } from "./ChoiceCard";
 import { actions, activityRun, channel, checks, party, performanceReport, release, research, rollout, steering, steps, tokens, widgetActions } from "./samples";
 import { englishTexts as texts } from "./texts";
+import { LatencyChart } from "./LatencyChart";
 import { PillStates } from "./PillDemo";
 import { TeamChat } from "./TeamDemo";
 import { describeTool } from "./ToolDemo";
+import { Tour } from "./Tour";
 import { describeWidget, renderWidget } from "./widgets";
 
 function Frame({ caption, small, className, children }: { caption?: string; small?: boolean; className?: string; children: ReactNode }) {
@@ -48,30 +50,6 @@ const labels: Record<string, string> = { search_issues: "Issues", run_tests: "Te
 
 function describeCheck(tool: ToolInfo) {
   return { ...describeTool(tool), label: labels[tool.name] };
-}
-
-function LatencyChart({ text }: { text: string }) {
-  const values = text.trim().split("\n").map((row) => {
-    const [version, ms] = row.split(",");
-    return { version, ms: Number(ms) };
-  });
-  const [before, after] = values;
-  if (!after || !before.ms || !Number.isFinite(after.ms)) return null;
-  return (
-    <figure className="showcase-chart">
-      <figcaption>
-        Median search time
-        <span>{Math.round(100 * (after.ms / before.ms - 1))}%</span>
-      </figcaption>
-      {values.map(({ version, ms }) => (
-        <div className="showcase-measure" key={version}>
-          <span>v{version}</span>
-          <div><div style={{ width: (100 * ms / before.ms) + "%" }} /></div>
-          <strong>{ms} ms</strong>
-        </div>
-      ))}
-    </figure>
-  );
 }
 
 function AgentScene({ sample, running = false }: { sample: Message[]; running?: boolean }) {
@@ -302,7 +280,7 @@ function SteeringScene() {
             describeTool={describeTool}
             running={running}
             texts={{ ...texts, steered: "Sent during the run" }}
-            activityScenes={{ train: activityScenes.train }}
+            activityScenes={{ tide: activityScenes.tide }}
           />
         </ChatPanel>
       </QuasselProvider>
@@ -310,8 +288,8 @@ function SteeringScene() {
   );
 }
 
-const { basketball, ducks, train, hamsterWheel, rocket, popcorn, helicopter, burger, golf, frog, pancake, volcano } = activityScenes;
-const playedScenes = { basketball, ducks, train, hamsterWheel, rocket, popcorn, helicopter, burger, golf, frog, pancake, volcano };
+const { paperPlane, orbit, muncher, frog, wave, domino } = activityScenes;
+const playedScenes = { paperPlane, orbit, muncher, frog, wave, domino };
 
 function ActivityRunScene() {
   const [running, setRunning] = useState(true);
@@ -486,6 +464,7 @@ function HostScene() {
 }
 
 const tour = {
+  tour: Tour,
   activity: ActivityRunScene,
   checks: StepScene,
   styles: StyleScene,

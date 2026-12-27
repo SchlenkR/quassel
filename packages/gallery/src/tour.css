@@ -1,0 +1,198 @@
+body:has(.tour) {
+    background: transparent;
+}
+
+.showcase:has(.tour) {
+    padding: 0;
+}
+
+.tour {
+    --note: #d9480f;
+    --dot: #7d93b540;
+    position: relative;
+    width: 840px;
+    height: 600px;
+    overflow: hidden;
+    border-radius: 24px;
+    background:
+        radial-gradient(circle, var(--dot) 1.1px, transparent 1.6px) 4px 4px / 20px 20px,
+        radial-gradient(90% 80% at 88% 100%, #f6dcc9, transparent 70%),
+        radial-gradient(80% 90% at 0% 0%, #fbfdff, transparent 75%),
+        #dfe8f5;
+}
+
+[data-theme="dark"] .tour {
+    --note: #ffa66f;
+    --dot: #93acd630;
+    background:
+        radial-gradient(circle, var(--dot) 1.1px, transparent 1.6px) 4px 4px / 20px 20px,
+        radial-gradient(90% 80% at 88% 100%, #43302c, transparent 70%),
+        radial-gradient(80% 90% at 0% 0%, #26344d, transparent 75%),
+        #131a28;
+}
+
+.tour-chat {
+    --qsl-font-size: 15px;
+    box-sizing: border-box;
+    position: absolute;
+    top: 26px;
+    left: 28px;
+    width: 536px;
+    height: 548px;
+    padding: 8px 6px 0;
+    box-shadow: 0 2px 6px #1d2f4d14, 0 26px 60px -12px #1d2f4d4d;
+}
+
+.tour-chat.terminal {
+    --qsl-font-size: 14px;
+    --qsl-card: #211f45;
+    --qsl-primary: #b79bff;
+    --qsl-primary-foreground: #181732;
+    --qsl-muted-foreground: #b5acdc;
+    --qsl-border-soft: #38336b;
+    --qsl-border-strong: #7f6fc4;
+    --qsl-success: #6fe0c0;
+    color: var(--qsl-foreground);
+}
+
+.tour-chat .showcase-chart figcaption {
+    font-size: 16px;
+}
+
+.tour-chat .showcase-measure, .tour-chat .showcase-chart figcaption span {
+    font-size: 14px;
+}
+
+.tour-views {
+    display: inline-flex;
+}
+
+.tour-note, .tour-arrow, .tour-pointer {
+    z-index: 10;
+}
+
+.tour-note {
+    position: absolute;
+    color: var(--note);
+    font: 700 25px/1.2 "Bradley Hand", "Segoe Print", cursive;
+    animation: tour-note 0.3s ease-out backwards;
+}
+
+.tour-note code {
+    display: block;
+    margin-top: 3px;
+    font: 13.5px/1.3 Menlo, monospace;
+}
+
+.tour-arrow {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.tour-arrow path {
+    fill: none;
+    stroke: var(--note);
+    stroke-width: 2.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    animation: tour-note 0.12s 0.38s backwards;
+}
+
+.tour-arrow path[pathLength] {
+    stroke-dasharray: 1;
+    animation: tour-arrow 0.45s ease-out backwards;
+}
+
+.tour-arrow .tour-ring[pathLength] {
+    stroke-width: 2.2;
+    animation: tour-arrow 0.5s 0.3s ease-in-out backwards;
+}
+
+.tour-controls {
+    display: inline-flex;
+    gap: 6px;
+    margin-left: 14px;
+}
+
+.tour-controls button, .tour-button.tour-send {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 10px;
+    border: 1px solid var(--qsl-border);
+    border-radius: 999px;
+    background: var(--qsl-background);
+    color: var(--qsl-foreground);
+    font: 500 13px/1.4 var(--qsl-font);
+}
+
+.tour-controls button[aria-pressed="true"] {
+    border-color: var(--qsl-primary);
+    background: var(--qsl-primary);
+    color: var(--qsl-primary-foreground);
+}
+
+.tour-controls svg, .tour-send svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.tour-button {
+    border: 0;
+    background: transparent;
+    color: inherit;
+}
+
+.tour-button:not(.tour-send) svg {
+    width: 16px;
+    height: 16px;
+}
+
+.tour-button.tour-send {
+    border-color: transparent;
+    background: var(--qsl-primary);
+    color: var(--qsl-primary-foreground);
+    font-weight: 600;
+}
+
+.tour-pointer {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 26px;
+    fill: #ffffff;
+    stroke: #192437;
+    stroke-width: 1.6;
+    stroke-linejoin: round;
+    filter: drop-shadow(0 2px 3px #0005);
+    transition: transform 0.55s ease-in-out;
+}
+
+.tour-pointer path {
+    transition: transform 0.1s;
+}
+
+.tour-pointer[data-pressed="true"] path {
+    transform: scale(0.82);
+}
+
+@keyframes tour-note {
+    from {
+        opacity: 0;
+    }
+}
+
+@keyframes tour-arrow {
+    from {
+        stroke-dashoffset: 1;
+    }
+}

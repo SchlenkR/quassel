@@ -13,8 +13,8 @@ export const DEMO_GROUPS = [
   { title: "Agent runs", demos: [
     {
       id: "scenes", title: "Activity scenes", kind: "Built in, extendable",
-      text: "Animation below the last message while the agent works, hidden while reply text streams. 135 scenes are built in and play in random order. Selections and custom scenes are possible.",
-      api: ["activityScenes", "ActivityScene"], guide: "activity-scenes",
+      text: "Animation below the last message while the agent works, hidden while reply text streams. Each scene runs once for five to seven seconds. 67 of the 141 built-in scenes play by default, in random order. Other selections and custom scenes are possible.",
+      api: ["activityScenes", "defaultActivityScenes", "ActivityScene"], guide: "activity-scenes",
     },
     {
       id: "views", title: "Views and limits", kind: "Built in",

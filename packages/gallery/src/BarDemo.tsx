@@ -31,7 +31,7 @@ const Rows = ({ rows }: { rows: readonly (readonly [string, string])[] }) => (
   </ul>
 );
 
-const todo: ChatBarEntry = {
+export const todo: ChatBarEntry = {
   id: "todo",
   icon: listIcon,
   label: "To-do",
@@ -55,7 +55,7 @@ const changes: ChatBarEntry = {
   content: <Rows rows={[["docs/release-notes.md", "new"], ["docs/index.md", "edited"], ["CHANGELOG.md", "edited"]]} />,
 };
 
-const agents: ChatBarEntry = {
+export const agents: ChatBarEntry = {
   id: "agents",
   icon: botIcon,
   label: "Agents",

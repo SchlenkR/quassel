@@ -399,19 +399,21 @@ answer has a narrow caret.
 #### Activity scenes
 
 The status row below the last message contains an animated dot that plays the scenes in random
-order. A scene repeats after at least half of the others. The row is present while the agent waits,
+order. Each scene runs once for five to seven seconds, then the next one starts. A scene repeats
+after at least half of the others. The row is present while the agent waits,
 thinks or uses tools. A streaming reply takes its place. The scenes use `--qsl-muted-foreground`
 and `--qsl-primary`. While no step carries the signal, the row is a `status` that reads
 `texts.working` ("Working ...") to screen readers.
 
+`defaultActivityScenes` holds the 67 scenes that play by default, `activityScenes` all 141.
 `activityScenes` on `ChatMessages` sets the scenes: a selection of the built-in ones, custom
-scenes or both.
+scenes or both. `{ ...defaultActivityScenes, train: activityScenes.train }` adds one to the default.
 
 ```tsx
 import { activityScenes, ChatMessages, type ActivityScene } from "@schlenkr/quassel";
 
 const bounce: ActivityScene = {
-  seconds: 3,
+  seconds: 5,
   draw(pen, progress) {
     pen.dot(8, 12 - Math.abs(Math.sin(progress * Math.PI * 3)) * 4);
   },
@@ -421,11 +423,12 @@ const { cradle, basketball, ducks } = activityScenes;
 <ChatMessages activityScenes={{ cradle, basketball, ducks, bounce }} messages={messages} running />
 ```
 
-A scene draws one frame for a `progress` from 0 to 1 on an area of 60 by 24 pixels. The
-`ActivityPen` offers `dot`, `line`, `ring`, `bar`, `shape` and `erase`. `tint` runs from 0
-(`--qsl-muted-foreground`) to 1 (`--qsl-primary`). The first and the last frame
-are the single dot `pen.dot(8, 12)`, so that scenes join without a jump. `<ActivityIndicator scenes={...} />` shows the
-same dot outside the chat, for example in a list of runs.
+A scene draws one frame for a `progress` from 0 to 1 on an area of 60 by 18 pixels, x from 0 to
+60 and y from 3 to 21. The `ActivityPen` offers `dot`, `line`, `ring`, `bar`, `shape` and `erase`.
+`tint` runs from 0 (`--qsl-muted-foreground`) to 1 (`--qsl-primary`). The first and the last frame
+are the single dot `pen.dot(8, 12)`, so that scenes join without a jump.
+`<ActivityIndicator scenes={...} />` shows the same dot outside the chat, for example in a list of
+runs.
 
 Reduced motion and forced colors keep the indicators static. Set `--qsl-wave-base`,
 `--qsl-wave-highlight` and `--qsl-wave-duration` (default `1.4s`) to adjust the wave.
@@ -1256,6 +1259,15 @@ reloads the file on every change.
 
 ## Upgrading
 
+### Upgrading from 0.21.1
+
+The activity indicator is 18 instead of 24 pixels high, one line of text. Custom scenes keep their
+coordinates; the area above y = 3 and below y = 21 is cut off.
+
+67 of the built-in scenes play by default. All scenes: `activityScenes={activityScenes}`. Scenes run
+for five to seven seconds and no longer repeat a part of themselves. `breathe`, `dots`, `glide`,
+`line`, `spinner` and `stretch` are new.
+
 ### Upgrading from 0.21.0
 
 The status row with the activity indicator is not rendered while reply text streams. A custom
@@ -1263,7 +1275,7 @@ The status row with the activity indicator is not rendered while reply text stre
 
 A custom code block that is still streaming below other text now reports `complete: false`. Before,
 it could report `true` too early. The scrollbar of wide tables and code blocks is thin and has no
-track. `ActivityIndicator` stays sharp when CSS makes it larger than 60 by 24 pixels.
+track. `ActivityIndicator` stays sharp when CSS makes it larger.
 
 ### Upgrading from 0.20
 
@@ -1385,9 +1397,9 @@ or `#themes`. The menu, the descriptions and the marks "Built in" and
 Other demos: read-only transcript, tool labels and summaries, input with a simulated agent, team
 chat, themes, slots.
 
-Open `showcase.html?scene=release` on the gallery server for the first README image.
-The other scenes are `checks`, `activity`, `composers`, `steering`, `styles`, `controls`, `widgets`,
-`channel`, `report` and `local`. Append `&theme=dark` for the dark version.
+`showcase.html?scene=tour` on the gallery server plays the first README image, one run of 54 seconds
+(`packages/gallery/src/Tour.tsx`). The other scenes are `release`, `checks`, `activity`,
+`composers`, `steering`, `styles`, `controls`, `widgets`, `channel`, `report` and `local`. Append `&theme=dark` for the dark version.
 The examples use a base size of 18px, or 15px in the step comparison.
 
 To reproduce the pictures, attach `template.md` in `release`, expand the group in `checks`

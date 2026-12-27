@@ -1,10 +1,11 @@
 import { useState } from "react";
-import { ActivityIndicator, activityScenes, ChatMessages, type ActivityScene, type Message } from "@schlenkr/quassel";
+import { ActivityIndicator, activityScenes, ChatMessages, defaultActivityScenes, type ActivityScene, type Message } from "@schlenkr/quassel";
 import { sceneGroups } from "./sceneGroups";
 
-const COUNT = Object.keys(activityScenes).length;
+const ALL = Object.keys(activityScenes);
+const DEFAULT = Object.keys(defaultActivityScenes);
 const pick = (names: readonly string[]): Record<string, ActivityScene> => Object.fromEntries(names.map((name) => [name, activityScenes[name]]));
-const SINGLE = new Map(Object.keys(activityScenes).map((name) => [name, pick([name])]));
+const SINGLE = new Map(ALL.map((name) => [name, pick([name])]));
 
 const messages: Message[] = [
   { key: "request", role: "user", text: "Compare the last two exports.", closed: true },
@@ -13,18 +14,30 @@ const messages: Message[] = [
 
 const label = (name: string) => name.replace(/([A-Z])/g, " $1").toLowerCase();
 
-const codeOf = (picked: readonly string[]) => picked.length === 0
-  ? "<ChatMessages messages={messages} running />"
-  : `const { ${picked.join(", ")} } = activityScenes;\n\n<ChatMessages activityScenes={{ ${picked.join(", ")} }} messages={messages} running />`;
+const codeOf = (picked: readonly string[]) => {
+  const removed = DEFAULT.filter((name) => !picked.includes(name));
+  const added = picked.filter((name) => !DEFAULT.includes(name));
+  if (removed.length + added.length === 0) return "<ChatMessages messages={messages} running />";
+  if (picked.length === ALL.length) return "<ChatMessages activityScenes={activityScenes} messages={messages} running />";
+  if (picked.length <= removed.length + added.length) {
+    return `const { ${picked.join(", ")} } = activityScenes;\n\n<ChatMessages activityScenes={{ ${picked.join(", ")} }} messages={messages} running />`;
+  }
+  const lines = [
+    removed.length > 0 && `const { ${removed.join(", ")}, ...scenes } = defaultActivityScenes;`,
+    added.length > 0 && `const { ${added.join(", ")} } = activityScenes;`,
+  ].filter(Boolean);
+  const scenes = [removed.length > 0 ? "...scenes" : "...defaultActivityScenes", ...added].join(", ");
+  return `${lines.join("\n")}\n\n<ChatMessages activityScenes={{ ${scenes} }} messages={messages} running />`;
+};
 
 export function ScenesDemo() {
-  const [picked, setPicked] = useState<readonly string[]>([]);
+  const [picked, setPicked] = useState<readonly string[]>(DEFAULT);
   const toggle = (name: string) => setPicked((all) => all.includes(name) ? all.filter((entry) => entry !== name) : [...all, name]);
   return (
     <>
       <div className="scenes-preview">
         <div>
-          <ChatMessages activityScenes={picked.length === 0 ? activityScenes : pick(picked)} key={picked.at(-1)} messages={messages} running />
+          <ChatMessages activityScenes={pick(picked)} key={picked.at(-1)} messages={messages} running />
         </div>
         <div>
           <ChatMessages
@@ -34,8 +47,10 @@ export function ScenesDemo() {
           />
         </div>
         <div className="scenes-status">
-          <span role="status">{picked.length === 0 ? `All ${COUNT} scenes play. Click some to play only those.` : `${picked.length} of ${COUNT} scenes play.`}</span>
-          {picked.length > 0 && <button className="toggle" onClick={() => setPicked([])} type="button">Play all</button>}
+          <span role="status">{`${picked.length} of ${ALL.length} scenes play.`}</span>
+          <button className="toggle" onClick={() => setPicked(DEFAULT)} type="button">Default</button>
+          <button className="toggle" onClick={() => setPicked(ALL)} type="button">All</button>
+          <button className="toggle" onClick={() => setPicked([])} type="button">None</button>
         </div>
       </div>
       <div className="scenes" data-quassel="">
